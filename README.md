@@ -102,6 +102,7 @@
 | Feature | Detail |
 |---------|--------|
 | **Five difficulties** | Easy, Normal, Hard, Brutal, Nightmare. Allies and enemies can be set one by one |
+| **Commanders with tricks** | They poke early, ride past the front in Humvees, hide a camp beside or behind a base, come around the flank, shell the coast, land from the sea, and strike back when an attack breaks. Easy leaves all that out |
 | **Fog of war** | You see what your side sees. It can be switched off |
 | **Allies that listen** | Ask them to attack, defend or repair, anywhere on the map |
 | **Made for thumbs** | Large buttons, an outline you can drag before you place, and the game turns sideways by itself |
@@ -143,7 +144,7 @@ More in **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
 npm ci && node tools/build.js
 
 # dist/HexFront.apk, signed with your own key
-KEY=my.jks KEY_PASS=password.txt android/build.sh 1.0
+KEY=my.jks KEY_PASS=password.txt android/build.sh 1.1
 ```
 
 Every push to `main` builds the website again and puts it online. The Android build needs no Gradle, and the app asks for no internet permission.
