@@ -2,6 +2,7 @@
 // Layouts are authored on a 22-radius board (1,519 hexes) and enlarged to MAP_SCALE when a match starts (2,977 hexes).
 import { HexGrid, DIRS, HEX_STEP } from '../shared/HexMath.js';
 import { T, PASS, CFG, PALETTES } from '../shared/GameConfig.js';
+import { STORY_MAPS } from './StoryMaps.js';
 
 export const MAP_SCALE = 31 / 22;
 const k = (a, b) => a + ',' + b;
@@ -123,7 +124,7 @@ const MAPLE = {
   landing: [null, null, null], chokes: [[-9, -10], [-9, 0], [-8, 10]],
 };
 
-export const LAYOUTS = { temperate_island_3v3: TWIN, arctic_volcanic_split: TWIN, red_mesa_canyon: CANYON, coral_ring: CORAL, maple_river: MAPLE };
+export const LAYOUTS = { temperate_island_3v3: TWIN, arctic_volcanic_split: TWIN, red_mesa_canyon: CANYON, coral_ring: CORAL, maple_river: MAPLE, ...STORY_MAPS };
 
 // ---- Enlarging a layout ----
 // Coasts, hills, forests and bush are stretched. Things that must keep their shape are placed one by one afterwards:
@@ -167,7 +168,7 @@ function enlarge(D, g) {
 const ARCH = { 1: [1.2], 2: [1.7, 1.7], 3: [1.7, 2.9, 1.7], 4: [1.7, 3.5, 3.5, 1.7], 5: [1.7, 3.4, 3.8, 3.4, 1.7], 6: [1.7, 3.4, 3.9, 3.9, 3.4, 1.7] };
 
 export function generateMap(palette = 'temperate_island_3v3', scale = MAP_SCALE) {
-  const D = LAYOUTS[palette] || TWIN, g = new HexGrid(Math.round(22 * scale)), n = g.n, K = g.radius / 22, cellAt = ([q, v]) => (K === 1 ? g.at(q, Math.round(v - q / 2)) : g.atWorld(q * 9 * K, v * HEX_STEP * K)), big = K === 1 ? null : enlarge(D, g);
+  const D = LAYOUTS[palette] || TWIN, story = !!D.radius, look = D.look || palette, g = new HexGrid(D.radius || Math.round(22 * scale)), n = g.n, K = story ? 1 : g.radius / 22, cellAt = ([q, v]) => (K === 1 ? g.at(q, Math.round(v - q / 2)) : g.atWorld(q * 9 * K, v * HEX_STEP * K)), big = K === 1 ? null : enlarge(D, g);
   const terrain = big ? big.terrain : new Uint8Array(n), level = big ? big.level : new Float32Array(n), surf = new Float32Array(n), axis = new Int8Array(n).fill(-1);
   const pass = new Uint8Array(n), hash = new Float32Array(n);
   const v = (i) => g.r[i] + g.q[i] / 2;
@@ -177,9 +178,9 @@ export function generateMap(palette = 'temperate_island_3v3', scale = MAP_SCALE)
   }
   const isWater = (i) => terrain[i] === T.DEEP || terrain[i] === T.SHALLOW || terrain[i] === T.OIL || terrain[i] === T.BRIDGE;
   // Lay the bridges first: both shores stay clear of anything but beach
-  const spans = big ? big.spans : []; if (!big) for (const b of D.bridges) {
+  const spans = big ? big.spans : []; if (!big) for (const b of D.bridges || []) {
     if (b.cells) { spans.push(b.cells.map(cellAt)); continue; }
-    for (const [from, d] of [[cellAt(b.from), b.d], [cellAt(b.from.map((x) => -x)), (b.d + 3) % 6]]) { // each authored bridge has a rotated twin
+    for (const [from, d] of [[cellAt(b.from), b.d], [cellAt(b.from.map((x) => -x)), (b.d + 3) % 6]].slice(0, story ? 1 : 2)) { // each authored bridge has a rotated twin, except on story maps
       const span = []; let c = g.nb[from * 6 + d], shore = from; for (let s = 0; s < 6 && c >= 0 && !isWater(c); s++) { shore = c; c = g.nb[c * 6 + d]; } while (c >= 0 && isWater(c) && span.length < 7) { span.push(c); c = g.nb[c * 6 + d]; }
       if (!span.length || c < 0 || isWater(c) || terrain[span[0]] === T.BRIDGE) continue; for (const x of [shore, c]) if (terrain[x] !== T.GOLD) { terrain[x] = T.GRASS; level[x] = 0; } spans.push(span);
     }
@@ -195,7 +196,7 @@ export function generateMap(palette = 'temperate_island_3v3', scale = MAP_SCALE)
   for (let i = 0; i < n; i++) surf[i] = CFG.levelY[level[i]];
   // Ramps: uphill direction must lead to a plateau and downhill to open low ground.
   for (let i = 0; i < n; i++) if (terrain[i] === T.RAMP) {
-    const twin = g.at(-g.q[i], -g.r[i]);
+    const twin = story ? i : g.at(-g.q[i], -g.r[i]);
     if (twin < i && axis[twin] >= 0) { axis[i] = (axis[twin] + 3) % 6; continue; }  // keep rotational fairness exact
     let best = -1;
     for (const d of g.q[i] === 0 ? [1, 4, 0, 2, 3, 5] : [0, 1, 2, 3, 4, 5]) {
@@ -213,21 +214,25 @@ export function generateMap(palette = 'temperate_island_3v3', scale = MAP_SCALE)
   }
   for (let i = 0; i < n; i++) pass[i] = PASS[terrain[i]];
   // Spawns: B1..B3 north to south on the west side; R1..R3 are the exact 180-degree rotation.
-  const blue = big ? big.cores : D.cores.map(cellAt);
-  const cores = [...blue, ...blue.map((c) => g.at(-g.q[c], -g.r[c]))];
+  // Story maps name the slots that exist; the others get an empty corner of the board.
+  const blue = big ? big.cores : story ? [] : D.cores.map(cellAt);
+  const cores = story ? [0, 1, 2, 3, 4, 5].map((s) => (D.cores[s] ? cellAt(D.cores[s]) : 0)) : [...blue, ...blue.map((c) => g.at(-g.q[c], -g.r[c]))];
   const farms = cores.map((c) => {
     const adj = []; for (let d = 0; d < 6; d++) { const j = g.nb[c * 6 + d]; if (j >= 0 && terrain[j] === T.FARM) adj.push(j); }
     return adj;
   });
-  const map = { name: D.name, palette, grid: g, n, terrain, level, surf, axis, pass, hash, cores, farms, isWater: (i) => isWater(i) };
+  const map = { name: D.name, palette: look, story, grid: g, n, terrain, level, surf, axis, pass, hash, cores, farms, isWater: (i) => isWater(i), core: (s) => !story || !!D.cores[s] };
   // Colours for a cell; some maps change palette from one half to the other
-  const P = PALETTES[palette], E = P.east ? { ...P, ...P.east } : P; map.pal = P; map.palAt = (i) => (g.q[i] > 0 ? E : P);
+  const P = PALETTES[look], E = P.east ? { ...P, ...P.east } : P; map.pal = P; map.palAt = (i) => (g.q[i] > 0 ? E : P);
   // Routes for the bots, per team. Waypoints settle on the nearest open ground; red uses the rotated copy.
   const open = (c) => c >= 0 && (pass[c] & 1) && terrain[c] !== T.BRIDGE, settle = (p) => { const c = cellAt(p); if (c < 0 || open(c)) return c; for (const j of g.disc(c, 4)) if (open(j) && level[j] !== 0.5) return j; return c; }, spin = (c) => (c < 0 ? -1 : g.at(-g.q[c], -g.r[c]));
+  if (story) { map.landStep = (i, d) => landStep(map, i, d); const [a, b] = D.front.map((p) => cellAt(p)), road = walkRoad(map, a, b), pick = (t) => { const c = road[Math.round(t * (road.length - 1))]; return open(c) ? c : [...g.disc(c, 4)].find(open) ?? c; }, L = Math.max(1, road.length - 1), near = Math.min(0.3, 6 / L), one = { exit: pick(near), legs: [near, 0.4, 0.6, 1 - near].map(pick), head: pick(1 - near) }; map.lanes = [[one], [{ exit: one.head, legs: [...one.legs].reverse(), head: one.exit }]]; map.landing = map.chokes = [-1, -1, -1, -1, -1, -1]; map.landings = [[], [], [], [], [], []]; map.baseQ = 5; map.scale = 1; map.at = cellAt; }
+  else {
   const west = D.lanes.map((l) => ({ exit: settle(l.exit), legs: l.legs.map(settle), head: settle(l.head) })); map.lanes = [west, west.map((l) => ({ exit: spin(l.exit), legs: l.legs.map(spin), head: spin(l.head) }))];
   const land = D.landing.map((p) => (p ? cellAt(p) : -1)), choke = (D.chokes || D.landing).map((p) => (p ? settle(p) : -1)); map.landing = [...land, ...land.map(spin)]; map.chokes = [...choke, ...choke.map(spin)]; map.baseQ = (D.baseQ ?? 9.5) * K; map.scale = K;
   // Every land hex that opens onto a bridge at a base entrance: one per lane
   const door = (c) => { if (c < 0) return []; const o = []; for (const h of g.disc(c, big ? 4 : 1)) if (open(h) && [0, 1, 2, 3, 4, 5].some((d) => terrain[g.nb[h * 6 + d]] === T.BRIDGE && landStep(map, h, d))) o.push(h); const f = o[0]; return f === undefined ? [] : o.filter((h) => g.dist(h, f) <= 1).slice(0, 2); }; map.landings = map.landing.slice(0, 3).map(door); map.landings.push(...map.landings.map((L) => L.map(spin))); if (big) map.landing = map.landings.map((L) => L[0] ?? -1);
+  }
   map.landStep = (i, d) => landStep(map, i, d);
   map.groundY = (x, z, i) => groundY(map, x, z, i);
   map.waterY = (i) => (terrain[i] === T.SHALLOW ? -1.2 : -1.8);
@@ -242,6 +247,12 @@ export function generateMap(palette = 'temperate_island_3v3', scale = MAP_SCALE)
   return map;
 }
 
+// The shortest way on foot between two hexes, or a straight line where only a ship gets there
+function walkRoad(m, a, b) {
+  const g = m.grid, from = new Int32Array(m.n).fill(-2), q = [a]; from[a] = -1;
+  for (let i = 0; i < q.length && from[b] === -2; i++) for (let d = 0; d < 6; d++) if (landStep(m, q[i], d)) { const j = g.nb[q[i] * 6 + d]; if (from[j] === -2) { from[j] = q[i]; q.push(j); } }
+  if (from[b] === -2) return g.line(a, b); const o = []; for (let c = b; c >= 0; c = from[c]) o.unshift(c); return o;
+}
 // Can a ground unit step from cell i in direction d? Ramps and bridges are entered along their axis only.
 function landStep(m, i, d) {
   const j = m.grid.nb[i * 6 + d];

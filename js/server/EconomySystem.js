@@ -60,6 +60,7 @@ export class EconomySystem {
   enqueue(p, s, type) {
     const { sim } = this;
     if (!s || s.dead || !s.done || !s.def.produces?.includes(type)) return 'Not available';
+    if (!sim.can(p, type)) return 'Not unlocked yet';
     if (s.owner !== p.idx && !(s.type === 'core' && s.team === p.team && sim.opts.sharedCore)) return 'Not your building';
     if (s.queue.length >= this.queueLimit(s)) return 'Queue is full';
     const def = UNITS[type]; if (p.coins < def.cost) return 'Not enough coins';

@@ -26,6 +26,7 @@ export class BuildAndRepairSystem {
   check(p, type, i, ignoreCost = false, side = -1) {
     const { sim } = this, def = STRUCTURES[type];
     if (!p.alive || i < 0 || !def || type === 'core') return 'Cannot build here';
+    if (!sim.can(p, type)) return 'Not unlocked yet';
     if (type === 'radar_tower' && !sim.opts.fog) return 'Radar only matters with fog of war on';
     if (def.edge) return this.checkEdge(p, type, i, side, ignoreCost);
     const cur = sim.structAt[i], up = cur && cur.owner === p.idx && cur.done && !cur.upgrade && UPGRADES[cur.type]?.to === type ? UPGRADES[cur.type] : null;

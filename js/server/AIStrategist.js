@@ -37,7 +37,7 @@ export class AIStrategist {
     this.tokens = 3; this.nextThink = 1 + sim.rnd() * this.prof.decision_tick_interval_sec; this.nextMicro = 1;
     this.nextWave = TIERS[p.diff].firstWave + sim.rnd() * 20 + (this.tier === 0 ? (p.idx % 3) * 55 : 0); const hold = p.team === 0 && !sim.opts.soak && TIERS[sim.opts.difficulty]?.allyWave; if (hold) this.nextWave = hold + sim.rnd() * 40; this.role = p.role; this.mode = 'gather'; this.atk = null; this.expedition = null; this.used = 0;
     const m = sim.map, G = m.grid, core = p.core.hex; this.home = core; this.side = p.team ? -1 : 1;
-    this.staging = this.pickStaging(); this.enemyCores = sim.players.filter((q) => q.team !== p.team).map((q) => ({ idx: q.idx, hex: m.cores[q.idx] }));
+    this.staging = this.pickStaging(); this.enemyCores = sim.players.filter((q) => q.team !== p.team && !q.coreless).map((q) => ({ idx: q.idx, hex: m.cores[q.idx] }));
     this.farmland = []; this.gold = []; this.oil = [];
     for (let i = 0; i < m.n; i++) { if (m.terrain[i] === T.FARM) this.farmland.push(i); if (m.terrain[i] === T.GOLD) this.gold.push(i); if (m.terrain[i] === T.OIL) this.oil.push(i); }
     const byD = (a, b) => G.dist(a, core) - G.dist(b, core); this.farmland.sort(byD); this.gold.sort(byD); this.oil.sort(byD);

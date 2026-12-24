@@ -13,6 +13,7 @@ import { BuildAndRepairSystem } from './BuildAndRepairSystem.js';
 import { CombatAndProjectileSystem } from './CombatAndProjectileSystem.js';
 import { TransportSystem } from './TransportSystem.js';
 import { Blackboard, AIStrategist } from './AIStrategist.js';
+import { StoryDirector } from './StoryDirector.js';
 
 UNITS.builder.isBuilder = UNITS.builder_boat.isBuilder = true;
 STRUCTURES.anti_tank_mine.mine = STRUCTURES.naval_mine.mine = true;
@@ -28,25 +29,28 @@ export class Match {
   constructor(o = {}) {
     this.opts = { ...NOFX, ...o }; this.time = 0; this.tickNo = 0; this.events = []; this.ents = []; this.byId = new Map(); this.nextId = 1;
     this.navVersion = 1; this.structVersion = 1; this.over = null; this.rngS = o.seed ?? 1234567;
-    this.map = generateMap(o.palette, o.mapScale); const n = this.map.n;
+    this.map = generateMap(o.story || o.palette, o.mapScale); const n = this.map.n; this.story = o.story ? new StoryDirector(this, o.story, o.difficulty) : null;
     this.structAt = new Array(n).fill(null); this.edgeAt = new Array(n * 6).fill(null); this.cell = Array.from({ length: n }, () => []); this.foes = [[], []]; this.mineList = [];
     this._los = new Map();
     this.path = new PathfindingService(this); this.fog = new FogOfWarServer(this, this.opts.fog !== false);
     this.eco = new EconomySystem(this); this.build = new BuildAndRepairSystem(this); this.combat = new CombatAndProjectileSystem(this); this.trans = new TransportSystem(this);
     this.players = SLOTS.map((s, idx) => {
-      const human = !!s.human && !o.soak, diff = o.difficulties?.[idx] || o.difficulty || 'Normal', foe = s.team === 1 && !o.soak ? TIERS[diff] : null, prof = profileFor(diff, foe);
+      const human = !!s.human && !o.soak, diff = this.story?.bot(idx) || o.difficulties?.[idx] || o.difficulty || 'Normal', foe = s.team === 1 && !o.soak ? TIERS[diff] : null, prof = profileFor(diff, foe);
       return { idx, slot: s.slot, team: s.team, color: s.color, human, role: o.roles?.[idx] || (s.role === 'human' ? 'skirmish_harass' : s.role), diff: human ? null : diff,
         coins: human ? TIERS[o.difficulty || 'Normal'].coins : CFG.startingCoins, dmg: foe ? foe.dmg : 1, alive: true, structs: [], units: [], pop: 0, popCap: CFG.pop.core, combatAt: -99, focus: 0,
         incomeMult: human ? 1 : prof.economy_income_multiplier, buildMult: human ? 1 : prof.build_speed_multiplier,
-        stats: { earned: 0, spent: 0, kills: 0, lost: 0, razed: 0, built: 0, damage: 0, bounty: 0, coresKilled: 0 }, core: null };
+        stats: { earned: 0, spent: 0, kills: 0, lost: 0, razed: 0, razedOwn: 0, built: 0, damage: 0, bounty: 0, coresKilled: 0 }, core: null };
     });
     this.board = [new Blackboard(this, 0), new Blackboard(this, 1)];
-    for (const p of this.players) {
-      const c = this.map.cores[p.idx]; p.core = this.addStructure(p.idx, 'core', c, true); p.core.rally = -1; if (p.team === 1 && !this.opts.soak) { p.core.maxHp = Math.round(p.core.maxHp * TIERS[p.diff].core); p.core.hp = p.core.maxHp; }
+    const st = this.story; for (const p of this.players) {
+      const c = this.map.cores[p.idx]; if (st && !this.map.core(p.idx)) { p.absent = !st.has(p.idx); p.alive = !p.absent; p.coreless = true; p.dmg = st.D.dmg; p.core = { ...this.base(p.idx, 's', 'core', STRUCTURES.core, c), dead: true, hp: 0 }; continue; } // nobody there, or a camp without a Core
+      if (st) { if (p.human) p.coins = st.L.coins; else if (p.team) p.dmg = st.D.dmg; }
+      p.core = this.addStructure(p.idx, 'core', c, true); p.core.rally = -1; if (p.team === 1 && !this.opts.soak) { p.core.maxHp = Math.round(p.core.maxHp * TIERS[p.diff].core); p.core.hp = p.core.maxHp; }
+      if (st && p.team === 1 && st.L.core) { p.core.maxHp = Math.round(STRUCTURES.core.hp * st.L.core); p.core.hp = p.core.maxHp; } if (st && !p.human && !st.L.bots) continue;
       this.addStructure(p.idx, 'farm', this.map.farms[p.idx][0], true);
       const b = this.spawnUnit(p.idx, 'builder', this.freeNear('infantry', p.team, c)); b.yaw = p.team ? -Math.PI / 2 : Math.PI / 2;
     }
-    this.bots = this.players.map((p) => (p.human ? null : new AIStrategist(this, p, this.board[p.team])));
+    st?.setup(); this.bots = this.players.map((p) => (p.human || (st && !st.bot(p.idx)) ? null : new AIStrategist(this, p, this.board[p.team])));
     this.rebuildCells(); this.eco.tick(0); this.fog.update(); this.events.length = 0;
   }
   rnd() { let t = (this.rngS += 0x6D2B79F5); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
@@ -106,7 +110,7 @@ export class Match {
   }
   kill(e, by) {
     if (e.dead) return; const owner = this.players[e.owner];
-    const bounty = this.eco.bounty(by, e) || 0; if (e.kind === 'u') owner.stats.lost++;
+    const bounty = this.eco.bounty(by, e) || 0; if (e.kind === 'u') owner.stats.lost++; else if (!e.def.mine && !e.def.edge) owner.stats.razedOwn++;
     this.emit({ t: 'die', id: e.id, kind: e.kind, type: e.type, domain: e.domain, x: e.x, y: e.y, z: e.z, hex: e.hex, owner: e.owner, yaw: e.yaw, by, bounty, vis: e.vis.slice(), seen: [e.vis[0], e.vis[1]] });
     for (const c of e.cargo || []) { c.inside = 0; this.eco.bounty(by, c); owner.stats.lost++; this.remove(c, 'cargo'); }
     this.remove(e, 'killed');
@@ -119,11 +123,13 @@ export class Match {
     if (why === 'sold') this.emit({ t: 'sold', id: e.id, kind: e.kind, type: e.type, x: e.x, y: e.y, z: e.z, hex: e.hex, owner: e.owner, yaw: e.yaw, seen: [e.vis[0], e.vis[1]] });
     this.gc = true;
   }
+  // Story missions hand out buildings and units one by one; bots and Creative matches have everything
+  can(p, type) { return !this.story || p.idx !== 0 || this.story.allow.has(type); }
   eliminate(p, by) {
     p.alive = false; p.elimAt = this.time; if (by != null) this.players[by].stats.coresKilled++;
     this.emit({ t: 'elim', owner: p.idx, by, x: p.core.x, y: p.core.y, z: p.core.z, hex: p.core.hex });
     p.collapse = [...p.structs.filter((s) => !s.def.edge), ...p.units]; // everything they own falls apart over the next two seconds, except walls and gates: those have to be broken one by one
-    const alive = [0, 1].map((t) => this.players.some((q) => q.team === t && q.alive));
+    if (this.story) return; const alive = [0, 1].map((t) => this.players.some((q) => q.team === t && q.alive));
     if (!alive[0] || !alive[1]) this.finish(alive[0] ? 0 : 1, 'cores');
   }
   finish(winner, why) { if (this.over) return; this.over = { winner, why, time: this.time }; this.emit({ t: 'over', winner, why }); }
@@ -347,7 +353,7 @@ export class Match {
     this.rebuildCells();
     this.eco.tick(dt);
     if (!this.over) for (const b of this.bots) if (b && b.p.alive) b.tick(dt);
-    if (this.tickNo % 20 === 0) for (const b of this.board) b.update();
+    if (this.tickNo % 20 === 0) { for (const b of this.board) b.update(); this.story?.tick(); }
     this.gates(dt);
     for (const u of this.ents) if (u.kind === 'u' && !u.dead && !u.inside) { this.think(u, false); this.move(u, dt); }
     this.separate(dt); this.trans.tick(); this.rebuildCells(); this.build.tick(dt); this.combat.tick(dt);
