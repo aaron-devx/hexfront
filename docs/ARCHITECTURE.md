@@ -20,8 +20,19 @@ The match and the picture are two separate halves. `js/server` plays the match, 
 
 - `js/shared/Campaign.js` lists the missions of Chapter 1 and puts all chapters together: map, coins, what each one unlocks, goals, enemy bases and attacks. `js/shared/TeamCampaign.js` has chapters 2 to 8, one line of settings for each mission. `js/shared/Medals.js` lists the medals.
 - `js/server/StoryMaps.js` draws the ten boards of Chapter 1. `js/server/TeamBoards.js` makes the other 70 from a kind of land and a seed, for two to four players a side, when a mission needs them. `js/server/StoryDirector.js` puts the enemies on them, sends the attacks and checks the goals. In long battles between commanders it lets all buildings wear down and the enemy's hits weaken, so no mission ends in a stand-off. A mission is a normal match with this director beside it, so it runs in Node too.
-- `js/client/Story.js` has the title page, the campaign map, the medals and the page after a mission. `js/client/Progress.js` keeps stars and medals in the browser's storage.
+- `js/client/Story.js` has the main screen, the campaign map, the medals and the page after a mission. `js/client/Progress.js` keeps stars, medals, gems, coins and skins in the browser's storage. `js/client/Pages.js` is what all menu pages share.
 - `js/client/Lessons.js` holds the lessons. Each is a list of steps such as `build`, `train` or `say`. While one is open `Game.frozen` stops the match, and only the lit spot takes a touch.
+
+## Skins
+
+- `js/shared/Skins.js` is the list: which unit or building, tier, colours, style, prices and the odds of a summon.
+- `js/client/SkinModels.js` builds the shapes on top of the normal models, `SkinFX.js` draws the shots, hits, trails and arrivals of each style, `SkinSounds.js` makes its sounds.
+- `EntityRenderer` keeps a skinned model beside the normal one and uses it only for the player's own units. The match itself never knows about skins.
+- `js/client/Shop.js` has the collection and the summon gate, `js/client/Stage.js` the 3D stage behind them, with the same models and effects as in a battle.
+
+## Leaving and coming back
+
+`js/server/SaveGame.js` turns a whole match into text and back: same units, orders, fog, story and random numbers. `js/client/Saves.js` keeps one battle for the story and one for Creative. It writes when the match is paused, left or put in the background, and once a minute.
 
 ## On phones
 
