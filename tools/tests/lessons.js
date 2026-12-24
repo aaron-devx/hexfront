@@ -6,7 +6,7 @@ const cx = await b.newContext(mouse ? { viewport: { width: 1280, height: 720 } }
 await p.goto(s.url + '?test&home&lessons'); await p.waitForFunction(() => window.HF && document.querySelector('.home') && document.querySelector('#load').style.display === 'none', null, { timeout: 60000 });
 const tap = async (x, y, right) => { if (mouse) { await p.mouse.move(x, y); await p.evaluate(() => HF.draw(1)); await p.mouse.click(x, y, { button: right ? 'right' : 'left' }); } else { const [X, Y] = up ? [390 - y, x] : [x, y]; await p.touchscreen.tap(X, Y); } }, shot = async (n) => { if (pics) await p.waitForTimeout(600), await p.screenshot({ path: `${pics}/${n}.png` }); };
 for (const n of args.filter((a) => +a)) {
-  await p.evaluate(async (n) => { HF.PROG.lessons = true; HF.halt = true; const L = (await Promise.resolve(n)); const id = HF.LEVELS[L - 1].id; await HF.start(id); HF.game.sim.story.queue.length = n < 99 && ![2, 5].includes(+L) ? 0 : HF.game.sim.story.queue.length; }, n);
+  await p.evaluate(async (n) => { HF.PROG.taught = {}; HF.halt = true; const L = (await Promise.resolve(n)); const id = HF.LEVELS[L - 1].id; await HF.start(id); HF.game.sim.story.queue.length = n < 99 && ![2, 5].includes(+L) ? 0 : HF.game.sim.story.queue.length; }, n);
   await p.waitForFunction(() => document.querySelector('#load').style.display === 'none', null, { timeout: 30000 }); const all = await p.evaluate(() => HF.game.lessons.list.map((l) => l.id));
   // a lesson about a unit waits for the building that makes it
   await p.evaluate(() => { const S = HF.game.sim, me = S.players[0]; if (S.story.L.team) for (const t of new Set(HF.game.lessons.list.map((l) => HF.UNITS[l.id.slice(4)]?.producer).filter(Boolean))) S.addStructure(0, t, S.story.spot(me, t, 4), true); });
