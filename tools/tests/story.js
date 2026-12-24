@@ -1,11 +1,16 @@
 // Plays every story mission from start to end with a simple stand-in player that uses the same commands as a person:
-//   node tools/tests/story.js [mission|all] [Easy|Normal|Hard] [seeds]
+//   node tools/tests/story.js [mission|all|first-last] [Easy|Normal|Hard] [seeds]     (missions count from 1 to 80)
 // It builds an economy, a few turrets on the road, an army of whatever is unlocked, then attacks. A mission counts as winnable when this player wins it.
 import { Match } from '../../js/server/MatchManager.js';
+import { AIStrategist } from '../../js/server/AIStrategist.js';
 import { LEVELS } from '../../js/shared/Campaign.js';
 import { STRUCTURES } from '../../js/shared/StructuresRegistry.js';
 import { UNITS } from '../../js/shared/UnitsRegistry.js';
 import { T } from '../../js/shared/GameConfig.js';
+// Missions with enemy commanders need more than that. There one of the game's own commanders plays your part, with your rules and only what you have
+// unlocked: PLAYER=Easy|Normal|Hard|Brutal|Nightmare says how good (Brutal if not given).
+const PLAYER = process.env.PLAYER || 'Brutal', [from, to] = (process.argv[2] || '').split('-').map(Number);
+class Commander { constructor(m) { const p = m.players[0]; p.diff = PLAYER; m.bots[0] = new AIStrategist(m, p, m.board[0]); } tick() {} }
 const [, , which = 'all', diff = 'Normal', seeds = '1'] = process.argv; let failed = 0;
 class Player {
   constructor(m) { this.m = m; this.p = m.players[0]; this.G = m.map.grid; this.home = this.p.core.hex; this.front = m.map.lanes[0][0].exit; this.next = 0; }
@@ -24,11 +29,11 @@ class Player {
     const def = this.can('cannon_turret') ? ['cannon_turret', 'gatling_turret'] : ['gatling_turret']; if (this.can('gatling_turret')) for (const d of def) if (this.n(d) < (hold ? 4 : 2) && (t > 60 || hold)) want.splice(hold ? 1 : want.length, 0, d); if (this.can('air_defense') && this.n('air_defense') < 1 && t > 240) want.unshift('air_defense');
     if (this.can('hospital') && !this.n('hospital') && p.coins > 9000) want.push('hospital');
     if (sites < B.length) for (const w of want) if (p.coins >= STRUCTURES[w].cost && this.put(w, /turret|air_def|hospital|camp|factory/.test(w) ? this.front : this.home, !/turret/.test(w))) break;
-    const tank = L.n >= 5; this.train('vehicle_factory', L.n === 7 && me.filter((u) => u.type === 'missile_truck').length < 3 ? ['missile_truck'] : ['heavy_tank', 'light_tank', 'humvee']); this.train('training_camp', tank ? (army.length % 3 ? ['rocketeer', 'gunner'] : ['gunner']) : army.length % 3 ? ['gunner'] : ['shotgunner', 'gunner']);
+    const tank = L.k >= 5; this.train('vehicle_factory', L.k === 7 && me.filter((u) => u.type === 'missile_truck').length < 3 ? ['missile_truck'] : ['heavy_tank', 'light_tank', 'humvee']); this.train('training_camp', tank ? (army.length % 3 ? ['rocketeer', 'gunner'] : ['gunner']) : army.length % 3 ? ['gunner'] : ['shotgunner', 'gunner']);
     if (naval) { const bg = me.filter((u) => u.type === 'barge'); this.train('harbor', bg.length < 2 ? ['barge'] : ['destroyer', 'speedboat']); if (this.sea(army, bg, ships)) return; }
     if (hold) { const far = army.filter((u) => !u.order && !u.engaged && this.G.dist(u.hex, this.front) > 3); if (far.length) this.do({ type: 'amove', ids: far.map((u) => u.id), hex: this.front }); return; }
     const foes = m.players.filter((q) => q.team === 1).flatMap((q) => q.structs).filter((s) => (L.goals[0].t === 'raze' ? s.target : s.type === 'core')), pow = army.reduce((a, u) => a + u.def.housing, 0); if (!foes.length || naval) return;
-    if (!this.go && (pow >= Math.min(p.popCap - 4, [0, 5, 0, 12, 13, 0, 18, 24, 0, 0, 26][L.n]))) this.go = true; if (this.go && pow < 4) this.go = false;
+    if (!this.go && (pow >= Math.min(p.popCap - 4, [0, 5, 0, 12, 13, 0, 18, 24, 0, 0, 26][L.k]))) this.go = true; if (this.go && pow < 4) this.go = false;
     if (this.go && t > (this.sent || 0)) { this.sent = t + 7; const a = foes.sort((x, y) => this.G.dist(x.hex, army[0].hex) - this.G.dist(y.hex, army[0].hex))[0]; const ids = army.filter((u) => !u.engaged).map((u) => u.id); if (ids.length) this.do({ type: 'amove', ids, hex: a.hex }); }
   }
   // Islands: ships clear the coast, barges carry the army over
@@ -40,8 +45,8 @@ class Player {
     return true;
   }
 }
-for (const L of LEVELS) if (which === 'all' || which === L.id || +which === L.n) for (let seed = 1; seed <= +seeds; seed++) {
-  const m = new Match({ story: L.id, difficulty: diff, fog: L.fog, seed: seed * 7919 }), P = new Player(m), t0 = performance.now(); let worst = 0, inc = [], waves = 0; while (!m.over && m.time < 60 * 30) { const a = performance.now(); m.tick(); worst = Math.max(worst, performance.now() - a); for (const e of m.drain()) if (e.t === 'wave') waves++; P.tick(); if (m.tickNo % 2400 === 0) inc.push(Math.round(m.eco.ipm(m.players[0]) / 1000) + 'k'); }
-  const win = m.over?.winner === 0, s = m.story.stars(); if (!win) failed++; console.log(win ? 'ok  ' : 'LOST', String(L.n).padStart(2), L.name.padEnd(19), diff, 'after', (m.time / 60).toFixed(1), 'min', '★'.repeat(s.filter(Boolean).length).padEnd(3, '·'), 'Core low', Math.round(m.story.low * 100) + '%', 'attacks', waves, 'income', inc.join(' '), 'killed', m.players[0].stats.kills, 'lost', m.players[0].stats.lost, 'buildings lost', m.players[0].stats.razedOwn, `${((performance.now() - t0) / m.tickNo).toFixed(2)} ms`, win ? '' : JSON.stringify(m.story.goals()));
+for (const L of LEVELS) if (which === 'all' || which === L.id || +which === L.k || (to && L.k >= from && L.k <= to)) for (let seed = 1; seed <= +seeds; seed++) {
+  const m = new Match({ story: L.id, difficulty: diff, fog: L.fog, seed: seed * 7919 }), P = L.bots ? new Commander(m) : new Player(m), t0 = performance.now(); let worst = 0, inc = [], waves = 0; while (!m.over && m.time < 60 * 35) { const a = performance.now(); m.tick(); worst = Math.max(worst, performance.now() - a); for (const e of m.drain()) if (e.t === 'wave') waves++; P.tick(); if (m.tickNo % 2400 === 0) inc.push(Math.round(m.eco.ipm(m.players[0]) / 1000) + 'k'); }
+  const win = m.over?.winner === 0, s = m.story.stars(); if (!win) failed++; console.log(win ? 'ok  ' : 'LOST', `${L.ch}.${L.n}`.padStart(4), L.name.padEnd(22), diff, 'after', (m.time / 60).toFixed(1), 'min', '★'.repeat(s.filter(Boolean).length).padEnd(3, '·'), 'Core low', Math.round(m.story.low * 100) + '%', 'attacks', waves, 'income', inc.join(' '), 'killed', m.players[0].stats.kills, 'lost', m.players[0].stats.lost, 'buildings lost', m.players[0].stats.razedOwn, `${((performance.now() - t0) / m.tickNo).toFixed(2)} ms`, win ? '' : JSON.stringify(m.story.goals()));
 }
 process.exitCode = failed ? 1 : 0;
