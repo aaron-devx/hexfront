@@ -17,6 +17,6 @@ export class CameraController {
   update(dt) {
     if (this.vx || this.vz) { this.g.x += this.vx * dt; this.g.z += this.vz * dt; this.clamp(); const q = Math.exp(-dt * 4.2); this.vx *= q; this.vz *= q; if (Math.hypot(this.vx, this.vz) < this.d * 0.03) this.stop(); }
     const F = this.fast ? 2.4 : 1, k = 1 - Math.exp(-dt * 13 * F); this.t.lerp(this.g, k); this.yaw += (this.gy - this.yaw) * (1 - Math.exp(-dt * 9 * F)); this.d += (this.gd - this.d) * (1 - Math.exp(-dt * 10 * F)); this.tilt += (this.gt - this.tilt) * (1 - Math.exp(-dt * 9)); const p = this.menu ? 0.5 : this.pitch, c = this.cam, h = Math.sin(p) * this.d, r = Math.cos(p) * this.d;
-    c.position.set(this.t.x + Math.sin(this.yaw) * r, h, this.t.z + Math.cos(this.yaw) * r); c.lookAt(this.t.x, 0, this.t.z); if (this.off) { c.setViewOffset(1, 1, this.off, 0, 1, 1); } else if (c.view) c.clearViewOffset(); c.updateMatrixWorld();
+    c.position.set(this.t.x + Math.sin(this.yaw) * r, h, this.t.z + Math.cos(this.yaw) * r); c.lookAt(this.t.x, 0, this.t.z); if (this.off) { const a = c.view ? c.view.fullWidth : c.aspect; c.setViewOffset(a, 1, this.off * a, 0, a, 1); } else if (c.view) c.clearViewOffset(); c.updateMatrixWorld();
   }
 }

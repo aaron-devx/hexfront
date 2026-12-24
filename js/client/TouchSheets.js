@@ -16,20 +16,20 @@ export const phoneSetup = (P) => `<form class="sheet" id="setup">
   <div class="lc"><h1>HexFront</h1><div class="pic"><canvas id="mapbig" aria-hidden="true"></canvas><div class="lg"><span style="--c:#2E86FF"><i></i>Your team</span><span style="--c:#EF4444"><i></i>Enemies</span></div></div><div class="cap"><h3 id="mapname"></h3><p id="mapsay"></p></div><div class="maps">${P.maps}</div></div>
   <div class="rc"><div class="body"><h2 class="hd">Enemy difficulty</h2><div class="seg" id="diff">${P.diff}</div><div id="stats"></div><p id="say"></p>${P.ally}
     ${fold('more', 'More settings', `${P.peace}<div class="opt one">${P.perBot}</div>${P.bots}<h2>Rules</h2><div class="opt">${P.rules}</div><h2>Display</h2>${P.quality}<div class="opt one">${P.fps30}</div>`)}${fold('ctl', 'Touch controls', HELP)}</div>
-  <div class="foot"><button type="button" class="plain" id="home">Back</button>${P.full}<button class="primary" id="start">Start 3v3 match</button></div></div></form>`;
+  <div class="foot"><button type="button" class="plain" id="home">Back</button>${P.full}${P.start}</div></div></form>`;
 const fold = (id, name, html) => `<button type="button" class="fold" data-fold="${id}" aria-expanded="false" aria-controls="f-${id}"><span>${name}</span>${icon('chevron')}</button><div class="folded" id="f-${id}" hidden>${html}</div>`;
 export function toggleFold(b) { const box = $('#f-' + b.dataset.fold), open = box.hidden; box.hidden = !open; b.setAttribute('aria-expanded', open); if (open) { const s = b.closest('.body'); s.scrollTo({ top: b.offsetTop - s.offsetTop - 6, behavior: 'smooth' }); } }
 
 // ---- pause and end: the big buttons stay put on the left, everything else is one tap away on the right ----
 const TABS = [['set', 'Settings'], ['score', 'Score'], ['log', 'Messages'], ['ctl', 'Controls']];
-export const touchPause = (P, tab) => `<div class="sheet two-pane" id="pause"><div class="rail"><h1>Paused</h1><p class="goal">Destroy all three red Cores</p><p class="facts">${P.facts}</p><button class="primary" id="res">Resume</button><button class="plain" id="how">How to play</button>${P.full}<div class="pair"><button class="plain" id="quit">New match</button><button class="plain danger" id="sur">Surrender</button></div></div>
+export const touchPause = (P, tab) => `<div class="sheet two-pane" id="pause"><div class="rail"><h1>Paused</h1><p class="goal">Destroy all three red Cores</p><p class="facts">${P.facts}</p><button class="primary" id="res">Resume</button><button class="plain" id="how">How to play</button>${P.full}<div class="pair"><button class="plain" id="quit">Main menu</button><button class="plain danger" id="sur">Surrender</button></div></div>
   <div class="pane"><div class="seg tabs" role="tablist">${TABS.map(([k, n]) => `<button type="button" role="tab" data-pt="${k}" aria-selected="${k === tab}" class="${k === tab ? 'act' : ''}">${n}</button>`).join('')}</div><div class="body" id="ptab"></div></div></div>`;
 export const pauseTab = (k, P) => ({ set: () => `<div class="two"><div><h2>Sound</h2>${P.sound}</div><div><h2>Display</h2>${P.display}</div></div>`, score: () => P.score, log: () => messages(P.messages), ctl: () => HELP }[k]());
 function messages(L) {
   if (!L?.length) return '<p class="none">No messages yet. Allies and attacks show up here.</p>'; const row = (m) => { const who = m.slot ? `<b style="--c:${esc(m.color || '#fff')}">${esc(m.slot)}</b>` : '', go = m.hex >= 0; return go ? `<button type="button" class="msg" data-hex="${+m.hex}">${who}<span>${esc(m.msg)}</span><i>Show</i></button>` : `<p class="msg">${who}<span>${esc(m.msg)}</span></p>`; };
   return [...L].reverse().map(row).join(''); // newest first
 }
-export const touchEnd = (win, sub, table) => `<div class="sheet two-pane" id="endsheet"><div class="rail"><h1 class="${win ? 'win' : 'lose'}">${win ? 'Victory' : 'Defeat'}</h1><p class="sub">${sub}</p><button class="primary" id="again">Play again</button><button class="plain" id="quit">Change setup</button></div><div class="pane"><div class="body">${table}</div></div></div>`;
+export const touchEnd = (win, sub, table, pay = '') => `<div class="sheet two-pane" id="endsheet"><div class="rail"><h1 class="${win ? 'win' : 'lose'}">${win ? 'Victory' : 'Defeat'}</h1><p class="sub">${sub}</p>${pay}<i class="gap"></i><button class="primary" id="again">Play again</button><button class="plain" id="quit">Main menu</button></div><div class="pane"><div class="body">${table}</div></div></div>`;
 // A button that costs the match asks once more, and calms down again if the second tap does not come
 export function twice(b, ask, act) { const was = b.textContent; let t = 0; b.onclick = () => { if (b.dataset.sure) { clearTimeout(t); act(); return; } b.dataset.sure = 1; b.textContent = ask; b.classList.add('sure'); t = setTimeout(() => { delete b.dataset.sure; b.textContent = was; b.classList.remove('sure'); }, 3500); }; }
 
@@ -84,5 +84,5 @@ onView(() => { if (!view.rot) endHint(); });
 let lostT = 0;
 export function lostScreen(on, match) {
   clearTimeout(lostT); $('#lost')?.remove(); if (!on) return; const l = div('lost', `<div><h1>Restoring graphics</h1><p>${match ? 'Your match is safe and paused.' : 'This takes a moment.'}</p><button type="button" class="primary" hidden>Reload the page</button></div>`); l.setAttribute('role', 'status');
-  lostT = setTimeout(() => { l.querySelector('p').textContent = match ? 'The graphics have not come back. You can wait, or reload and start a new match.' : 'The graphics have not come back. Reload the page to try again.'; const b = l.querySelector('button'); b.hidden = false; b.onclick = () => location.reload(); }, 8000);
+  lostT = setTimeout(() => { l.querySelector('p').textContent = match ? 'The graphics have not come back. You can wait, or reload and continue your battle from the menu.' : 'The graphics have not come back. Reload the page to try again.'; const b = l.querySelector('button'); b.hidden = false; b.onclick = () => location.reload(); }, 8000);
 }

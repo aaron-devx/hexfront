@@ -5,7 +5,7 @@
 import { LEARN, LEVELS } from '../shared/Campaign.js';
 import { STRUCTURES } from '../shared/StructuresRegistry.js';
 import { UNITS } from '../shared/UnitsRegistry.js';
-import { P, save } from './Progress.js';
+import { knows, taught } from './Progress.js';
 import { portrait } from './Portraits.js';
 import { view, rect } from './View.js';
 const app = () => document.getElementById('app'), TAP = () => (view.touch ? 'Tap' : 'Click'), nm = (id) => (UNITS[id] || STRUCTURES[id]).name, me = (g) => g.sim.players[0];
@@ -140,18 +140,19 @@ for (const L of LEVELS) if (L.team) for (const id of L.gives) {
 const FACE = portrait('human', 0);
 
 export class Lessons {
-  constructor(game, medal) {
-    this.g = game; this.id = game.sim.story.L.id; this.medal = medal; this.list = (COURSE[this.id] || []).slice(); this.cur = null; this.gap = 0.8; this.t = 0;
-    const d = (this.el = document.createElement('div')); d.id = 'teach'; d.hidden = true; d.innerHTML = `<i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i><div class="lit"></div><svg class="point" viewBox="0 0 40 44" aria-hidden="true"><path d="M11 5a4.500 4.500 0 0 1 9 0v13l10.500 2.600a5.500 5.500 0 0 1 4 6.300l-1.800 10a5 5 0 0 1-5 4.100H17a6 6 0 0 1-4.700-2.300L2.800 26.600a3.300 3.300 0 0 1 4.700-4.600l3.500 3z" fill="#F1F5F9" stroke="#0B1322" stroke-width="2" stroke-linejoin="round"/></svg><div class="talk" role="status"><span class="face" style="--c:#2E86FF">${FACE}</span><div><b>Ilaya</b><p></p><footer><button type="button" class="skip">Skip lesson</button><button type="button" class="primary next">Next</button></footer></div></div>`; app().append(d);
+  constructor(game, medal, { again = false, only = null, menu = null } = {}) { // the first time a lesson can't be left out. again: asked for once more. only: the ones left in a saved battle
+    this.g = game; this.id = game.sim.story.L.id; this.medal = medal; this.menu = menu; this.list = (COURSE[this.id] || []).filter((l) => (only ? only.includes(l.id) : again || !knows(this.id, l.id))); this.cur = null; this.gap = 0.8; this.t = 0;
+    const d = (this.el = document.createElement('div')); d.id = 'teach'; d.hidden = true; d.innerHTML = `<i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i><div class="lit"></div><svg class="point" viewBox="0 0 40 44" aria-hidden="true"><path d="M11 5a4.500 4.500 0 0 1 9 0v13l10.500 2.600a5.500 5.500 0 0 1 4 6.300l-1.800 10a5 5 0 0 1-5 4.100H17a6 6 0 0 1-4.700-2.300L2.800 26.600a3.300 3.300 0 0 1 4.700-4.600l3.500 3z" fill="#F1F5F9" stroke="#0B1322" stroke-width="2" stroke-linejoin="round"/></svg><div class="talk" role="status"><span class="face" style="--c:#2E86FF">${FACE}</span><div><b>Ilaya</b><p></p><footer><button type="button" class="skip">Menu</button><button type="button" class="primary next">Next</button></footer></div></div>`; app().append(d);
     this.B = [...d.querySelectorAll('.b')]; this.lit = d.querySelector('.lit'); this.hand = d.querySelector('.point'); this.box = d.querySelector('.talk'); this.p = d.querySelector('p');
-    this.next = d.querySelector('.next'); this.next.onclick = () => this.on(); d.querySelector('.skip').onclick = () => { game.audio.play('click'); this.finish(true); };
+    this.next = d.querySelector('.next'); this.next.onclick = () => this.on(); d.querySelector('.skip').onclick = () => { game.audio.play('click'); if (this.may) this.finish(true); else if (this.long) this.go(this.i + 1); else this.menu?.(); };
     for (const b of this.B) b.addEventListener('pointerdown', (e) => { e.preventDefault(); game.audio.unlock(); if (this.step?.k === 'say' && !this.at) return this.on(); this.hand.classList.remove('nudge'); void this.hand.offsetWidth; this.hand.classList.add('nudge'); }); // a tap in the dark: say again where
   }
   get step() { return this.cur?.steps[this.i]; }
   on() { if (this.step?.k !== 'say' || this.t < 0.35) return; this.g.audio.play('click'); this.go(this.i + 1); }
-  go(i) { this.i = i; this.st = {}; this.t = 0; this.text = ''; this.at = null; if (!this.step) return this.finish(false); const c = this.g.cam.g; this.st.x = c.x; this.st.z = c.z; this.st.d = this.g.cam.gd; this.step.first?.(this.g, this.st); }
-  finish(skipped) { const was = this.cur; this.cur = null; this.gap = 1.6; this.g.frozen = false; this.el.hidden = true; if (!skipped && was?.id === 'gunners') this.medal('student'); if (skipped && this.g.input.placing) this.g.input.cancelPlacing(); }
-  off() { this.cur = null; this.list = []; this.g.frozen = false; this.el.hidden = true; P.lessons = false; save(); }
+  go(i) { this.i = i; this.st = {}; this.t = 0; this.stuck(false); this.text = ''; this.at = null; if (!this.step) return this.finish(false); const c = this.g.cam.g; this.st.x = c.x; this.st.z = c.z; this.st.d = this.g.cam.gd; this.step.first?.(this.g, this.st); }
+  finish(skipped) { const was = this.cur; if (was) taught(this.id, was.id); this.cur = null; this.gap = 1.6; this.g.frozen = false; this.el.hidden = true; if (!skipped && was?.id === 'gunners') this.medal('student'); if (skipped && this.g.input.placing) this.g.input.cancelPlacing(); }
+  get may() { return !!this.cur && knows(this.id, this.cur.id); }
+  stuck(on) { this.long = on; const t = this.may ? 'Skip lesson' : on ? 'Skip this step' : 'Menu', b = this.el.querySelector('.skip'); if (b.textContent !== t) b.textContent = t; } // a way out for whoever has been on one step for over a minute
   destroy() { this.el.remove(); this.g.frozen = false; }
   // ---- every frame ----
   update(dt) {
@@ -159,7 +160,7 @@ export class Lessons {
     if (!this.cur) {
       if ((this.gap -= dt) > 0 || g.input.placing || g.input.mode || g.input.tc.p.size) return; for (let i = 0; i < this.list.length; i++) { const L = this.list[i]; if (L.when && !L.when(g)) continue; if (L.skip?.(g)) { this.list.splice(i--, 1); continue; } this.list.splice(i, 1); this.cur = { id: L.id, steps: L.steps() }; this.go(0); g.audio.play('lesson'); break; } if (!this.cur) return;
     }
-    this.t += dt; const s = this.step, st = this.st; let at = null, text = s.text, dark = true, free = false;
+    this.t += dt; if (this.t > 75 && this.step.k !== 'wait') this.stuck(true); const s = this.step, st = this.st; let at = null, text = s.text, dark = true, free = false;
     if (s.k === 'say') at = typeof s.at === 'function' ? s.at(g) : s.at; else if (s.k === 'wait') { if (s.done(g)) return this.go(this.i + 1); dark = false; free = true; } else if (s.k === 'look') { if (this.t > 0.3 && s.done(g, st)) { g.audio.play('blip'); return this.go(this.i + 1); } dark = false; }
     else { const n = s.now(g, st); if (!n) { g.audio.play('blip'); return this.go(this.i + 1); } at = n.at; text = n.text; if (n.free) { dark = false; free = true; } }
     if (at?.hex === 'gap') at = { hex: g.sim.map.at(this.id === 'narrow_pass' ? [0, 2.4] : [-1, 0.5]), wide: true };

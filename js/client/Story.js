@@ -4,23 +4,30 @@ import { CHAPTERS, LEVELS, LEARN, STORY_DIFFS, level } from '../shared/Campaign.
 import { MEDALS } from '../shared/Medals.js';
 import { STRUCTURES } from '../shared/StructuresRegistry.js';
 import { UNITS } from '../shared/UnitsRegistry.js';
-import { P, save, starsOf, stars, won, open, nextLevel } from './Progress.js';
+import { P, save, starsOf, stars, won, open, nextLevel, knows, medalPay } from './Progress.js';
+import { MAPS } from '../shared/GameConfig.js';
+import { skin } from '../shared/Skins.js';
 import { icon } from './Icons.js';
 import { COURSE } from './Lessons.js';
-import { dragScroll } from './HUDController.js';
-const $ = (s) => document.querySelector(s), mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`, nameOf = (id) => (UNITS[id] || STRUCTURES[id]).name;
-const STAR = 'M8 .9l2.100 4.500 4.900.600-3.600 3.400.900 4.900L8 11.900l-4.300 2.400.900-4.900L1 6l4.900-.6z', starSvg = (on) => `<svg class="st${on ? ' on' : ''}" viewBox="0 0 16 16" aria-hidden="true"><path d="${STAR}"/></svg>`;
-export const starRow = (L) => `<span class="stars" aria-label="${L.filter(Boolean).length} of 3 stars">${[0, 1, 2].map((i) => starSvg(L[i])).join('')}</span>`;
+import { shopFront, skins, gate } from './Shop.js';
+import { ctx, show, $, mmss, starSvg, starRow, purse, earned, money, sure } from './Pages.js';
+const nameOf = (id) => (UNITS[id] || STRUCTURES[id]).name;
 const thirdText = (L) => (L.third.time ? `Finish within ${mmss(L.third.time)}` : `Lose no more than ${L.third.lost} buildings`);
 export const medalIcon = (m, got = true) => `<span class="medal t${m.tier}${got ? '' : ' off'}">${icon(m.icon)}</span>`;
-let ctx = null, pick = null, ends = null;
-export function initStory(c) { ctx = c; }
-const show = (html, click) => { const m = ctx.modal; ends?.abort(); ends = new AbortController(); m.innerHTML = html; m.className = 'show'; m.oninput = m.onchange = null; dragScroll(m, (t) => t.closest('.drag'), ends.signal); m.onclick = (e) => { const b = e.target.closest('[data-go]'); if (!b || b.disabled) return; ctx.audio.unlock(); ctx.audio.play('click'); click(b.dataset.go, b); }; };
+let pick = null;
 
-// ---- title page ----
+// ---- the main screen ----
+// Battles left half-way, newest first
+const waiting = () => ['story', 'creative'].map((k) => [k, ctx.saved(k)]).filter(([, b]) => b).sort((a, b) => b[1].at - a[1].at);
 export function home() {
-  ctx.sheet(home); const s = stars(), n = nextLevel(), done = LEVELS.every((L) => won(L.id)), got = Object.keys(P.medals).length;
-  show(`<div class="sheet home"><div class="body"><h1>HexFront</h1><nav><button class="primary" data-go="story"><b>Story</b><span>${done ? 'The war is won. Play any mission again' : s || won(LEVELS[0].id) ? `Chapter ${n.ch}: ${n.name}` : 'Take back the islands'}</span><em>${starSvg(true)}${s}/${LEVELS.length * 3}</em></button><button class="plain" data-go="creative"><b>Creative</b><span>Three against three, any map, your rules</span></button><button class="plain" data-go="medals"><b>Medals</b><span>${got} of ${MEDALS.length} earned</span></button></nav>${ctx.extra()}</div></div>`, (go) => { if (go === 'story') campaign(); else if (go === 'medals') medals(); else ctx.setup(); }); ctx.wire();
+  ctx.sheet(home); const s = stars(), n = nextLevel(), done = LEVELS.every((L) => won(L.id)), got = Object.keys(P.medals).length, going = waiting(), front = shopFront(), last = MEDALS.filter((m) => P.medals[m.id]).sort((a, b) => P.medals[b.id] - P.medals[a.id]).slice(0, 4), S = ctx.settings();
+  show(`<div class="sheet home"><header><h1>HexFront</h1>${purse()}${ctx.extra()}</header>${going.length ? `<div class="going">${going.map(([k, b]) => `<button type="button" class="primary" data-go="resume" data-k="${k}">${icon('play')}<span><b>Continue</b>${k === 'story' ? `${level(b.mission)?.name || 'Story'}, ${mmss(b.time)}` : `${MAPS[b.map]?.name || 'Creative'}, ${mmss(b.time)}`}</span></button>`).join('')}</div>` : ''}
+    <nav><button type="button" class="tile story" data-go="story"><canvas data-map="${n.id}"></canvas><span><b>Story</b>${done ? 'The war is won. Play any mission again' : s || won(LEVELS[0].id) ? `Chapter ${n.ch}: ${n.name}` : 'Take back the islands'}<u><i style="width:${Math.round(LEVELS.filter((L) => won(L.id)).length / LEVELS.length * 100)}%"></i></u></span><em>${starSvg(true)}${s}/${LEVELS.length * 3}</em></button>
+    <button type="button" class="tile creative" data-go="creative"><canvas data-map="${S.palette}"></canvas><span><b>Creative</b>Three against three</span></button>
+    <button type="button" class="tile skin" data-go="skins"><img data-pic="${front.id}" alt=""><span><b>Skins</b>${front.n} of ${front.of}</span></button>
+    <button type="button" class="tile gate" data-go="gate"><i class="hexes"></i><span><b>Summon</b>${skin(front.id).name} is waiting</span></button>
+    <button type="button" class="tile meds" data-go="medals"><span class="row">${last.length ? last.map((m) => medalIcon(m)).join('') : [1, 2, 3].map((t) => medalIcon({ tier: t, icon: 'burst' })).join('')}</span><span><b>Medals</b>${got} of ${MEDALS.length}</span></button></nav></div>`, (go, b) => { if (go === 'story') campaign(); else if (go === 'medals') medals(); else if (go === 'skins') skins(); else if (go === 'gate') gate(); else if (go === 'resume') ctx.resume(b.dataset.k); else ctx.setup(); });
+  document.querySelectorAll('[data-map]').forEach((c) => ctx.draw(c, c.dataset.map, 344)); ctx.skinPics([front.id]); ctx.wire();
 }
 // ---- the campaign map ----
 // A sea chart drawn once: an island under each mission, a dotted route between them
@@ -39,27 +46,28 @@ export function campaign(id, ch = 0) {
   const nodes = C.levels.map((L) => `<button class="node${open(L.id) ? '' : ' shut'}${won(L.id) ? ' won' : ''}" data-go="pick" data-id="${L.id}" style="left:${L.at[0]}%;top:${L.at[1]}%" aria-label="${L.n}. ${L.name}${open(L.id) ? '' : ', locked'}"><b>${open(L.id) ? L.n : icon('lock')}</b>${won(L.id) ? starRow(P.m[L.id].stars) : ''}</button>`).join('');
   show(`<div class="sheet camp"><div class="sea"><div class="chart">${chart(C)}${nodes}</div><button class="plain back" data-go="home" aria-label="Back">${icon('chevron')}</button><div class="chap"><button class="flip" data-go="prev" aria-label="Chapter before"${C.n > 1 ? '' : ' disabled'}>${icon('chevron')}</button><button class="name" data-go="five"><b>Chapter ${C.n}</b><span>${C.name}</span><em>${starSvg(true)}${stars(C.n)}/30</em></button><button class="flip" data-go="next" aria-label="Next chapter"${C.n < CHAPTERS.length ? '' : ' disabled'}>${icon('chevron')}</button></div></div><div class="mission" id="mission"></div></div>`, (go, b) => {
     if (go === 'home') return home(); if (go === 'prev' || go === 'next') return campaign(pick, C.n + (go === 'next' ? 1 : -1)); if (go === 'five') { if (five()) { ctx.audio.play('medal'); campaign(null, C.n); } return; } if (go === 'pick') { if (!open(b.dataset.id)) { ctx.audio.play('error'); return; } pick = b.dataset.id; mission(); return; }
-    if (go === 'diff') { P.diff = b.dataset.d; save(); mission(); return; } if (go === 'lessons') { P.lessons = !P.lessons; save(); mission(); return; } if (go === 'play') { ctx.audio.play('built'); ctx.start(pick); }
+    if (go === 'diff') { P.diff = b.dataset.d; save(); mission(); return; } if (go === 'resume') { ctx.audio.play('built'); ctx.resume('story'); return; }
+    if (go === 'play' || go === 'learn') { if (ctx.saved('story') && !sure(b, 'Drop the saved battle?')) return; ctx.audio.play('built'); ctx.start(pick, { lessons: go === 'learn' }); }
   }); mission();
 }
 function mission() {
-  const L = level(pick), m = P.m[L.id], box = $('#mission'), free = open(pick), before = LEVELS[L.k - 2]; document.querySelectorAll('.node').forEach((n) => n.classList.toggle('act', n.dataset.id === pick));
+  const L = level(pick), m = P.m[L.id], box = $('#mission'), free = open(pick), before = LEVELS[L.k - 2], left = ctx.saved('story'), here = left?.mission === L.id, course = COURSE[L.id], first = course && course.some((x) => !knows(L.id, x.id)); document.querySelectorAll('.node').forEach((n) => n.classList.toggle('act', n.dataset.id === pick));
   box.innerHTML = `<div class="body drag"><div class="mtop"><canvas></canvas><div><small>Mission ${L.n}${L.team ? `, ${L.team[0]} against ${L.team[1]}` : ''}</small><h1>${L.name}</h1>${starRow(m?.stars || [])}</div></div><p class="brief">${L.brief}</p><p class="aim"><b>Goal</b>${L.goal}</p>
     ${L.gives.length ? `<h2>New in this mission</h2><div class="news">${L.gives.map((id) => `<div><img src="${ctx.thumbs()[id]}" alt=""><span><b>${nameOf(id)}</b>${LEARN[id]}</span></div>`).join('')}</div>` : ''}
     <h2>Stars</h2><ul class="wish"><li>${starSvg(m?.stars[0])}Win the mission</li><li>${starSvg(m?.stars[1])}Keep your Core above 60%</li><li>${starSvg(m?.stars[2])}${thirdText(L)}</li></ul>
     <h2>Difficulty</h2><div class="seg">${Object.keys(STORY_DIFFS).map((d) => `<button type="button" data-go="diff" data-d="${d}" class="${d === P.diff ? 'act' : ''}">${d}</button>`).join('')}</div><p class="say">${STORY_DIFFS[P.diff].say}</p>
-    ${COURSE[L.id] ? `<button type="button" class="tick${P.lessons ? ' on' : ''}" data-go="lessons" role="switch" aria-checked="${P.lessons}"><i></i>Step-by-step lessons</button>` : ''}</div><div class="foot"><button class="primary" id="start" data-go="play"${free ? '' : ' disabled'}>${!free ? `Win ${before.name} first` : won(L.id) ? 'Play again' : 'Start mission'}</button></div>`; ctx.draw(box.querySelector('canvas'), L.id, 200);
+    ${course && !first && free ? '<button type="button" class="plain again" data-go="learn">Repeat the lessons</button>' : ''}</div><div class="foot">${here ? `<button class="primary" id="cont" data-go="resume">Continue (${mmss(left.time)})</button><button class="plain" id="start" data-go="play">Start over</button>` : `<button class="primary" id="start" data-go="play"${free ? '' : ' disabled'}>${!free ? `Win ${before.name} first` : won(L.id) ? 'Play again' : 'Start mission'}</button>`}</div>`; ctx.draw(box.querySelector('canvas'), L.id, 200);
 }
 // ---- medals ----
 export function medals() {
   ctx.sheet(medals); const got = MEDALS.filter((m) => P.medals[m.id]), rest = MEDALS.filter((m) => !P.medals[m.id]);
-  show(`<div class="sheet medals"><header><button class="plain back" data-go="home" aria-label="Back">${icon('chevron')}</button><h1>Medals</h1><em>${got.length} of ${MEDALS.length}</em></header><div class="body drag">${[...got, ...rest].map((m) => `<div class="${P.medals[m.id] ? '' : 'no'}">${medalIcon(m, !!P.medals[m.id])}<span><b>${m.name}</b>${m.desc}</span></div>`).join('')}</div></div>`, () => home());
+  show(`<div class="sheet medals"><header><button class="plain back" data-go="home" aria-label="Back">${icon('chevron')}</button><h1>Medals</h1><em>${got.length} of ${MEDALS.length}</em></header><div class="body drag">${[...got, ...rest].map((m) => `<div class="${P.medals[m.id] ? '' : 'no'}">${medalIcon(m, !!P.medals[m.id])}<span><b>${m.name}</b>${m.desc}</span>${P.medals[m.id] ? `<time>${icon('check')}${new Date(P.medals[m.id]).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</time>` : money('gems', medalPay(m), '+')}</div>`).join('')}</div></div>`, () => home());
 }
 // ---- after a mission ----
-export function result(g, got, fresh, table) {
+export function result(g, got, fresh, table, pay) {
   const L = g.sim.story.L, win = got[0], nx = LEVELS[L.k], turn = nx && nx.ch !== L.ch, why = win ? `${L.goal}: done in ${mmss(g.sim.over.time)}.` : g.sim.over.why === 'surrender' ? 'You called off the mission.' : 'Your Core has fallen.';
   const wish = ['Win the mission', 'Keep your Core above 60%', thirdText(L)].map((t, k) => `<li class="${got[k] ? 'ok' : ''}">${starSvg(got[k])}${t}</li>`).join('');
-  show(`<div class="sheet two-pane result"><div class="rail"><h1 class="${win ? 'win' : 'lose'}">${win ? 'Victory' : 'Defeat'}</h1><p class="sub">${why}</p><div class="big">${starRow(got)}</div>${win && nx ? `<button class="primary" id="next" data-go="next">${turn ? `Chapter ${nx.ch}: ${CHAPTERS[nx.ch - 1].name}` : `Next: ${nx.name}`}</button>` : win ? '<button class="primary" id="next" data-go="map">The war is won</button>' : '<button class="primary" id="again" data-go="again">Try again</button>'}<div class="pair">${win ? '<button class="plain" id="again" data-go="again">Play again</button>' : ''}<button class="plain" id="quit" data-go="map">Campaign map</button></div></div>
-    <div class="pane"><div class="body drag"><ul class="wish">${wish}</ul>${fresh.length ? `<h2>New medals</h2><div class="mlist">${fresh.map((m) => `<div>${medalIcon(m)}<span><b>${m.name}</b>${m.desc}</span></div>`).join('')}</div>` : ''}${win && nx?.gives.length ? `<h2>Unlocked for the next mission</h2><div class="unl">${nx.gives.map((id) => `<figure><img src="${ctx.thumbs()[id]}" alt=""><figcaption>${nameOf(id)}</figcaption></figure>`).join('')}</div>` : ''}${win ? '' : `<p class="tip">${P.diff === 'Easy' ? 'Repair your turrets with Builders between attacks, and keep training while you wait.' : 'Easy sends smaller attacks. You can change the difficulty on the campaign map and keep your stars.'}</p>`}<h2>Score</h2>${table}</div></div></div>`, (go) => { if (go === 'again') ctx.start(L.id); else ctx.toMap(go === 'next' ? nx.id : L.id); });
+  show(`<div class="sheet two-pane result"><div class="rail"><h1 class="${win ? 'win' : 'lose'}">${win ? 'Victory' : 'Defeat'}</h1><p class="sub">${why}</p><div class="big">${starRow(got)}${earned(pay)}</div>${win && nx ? `<button class="primary" id="next" data-go="on">${turn ? `Chapter ${nx.ch}: ${CHAPTERS[nx.ch - 1].name}` : `Next: ${nx.name}`}</button>` : win ? '<button class="primary" id="next" data-go="map">The war is won</button>' : '<button class="primary" id="again" data-go="again">Try again</button>'}<div class="pair">${win ? '<button class="plain" id="again" data-go="again">Play again</button>' : ''}<button class="plain" data-go="map">Campaign map</button></div><button class="plain" id="quit" data-go="menu">Main menu</button></div>
+    <div class="pane"><div class="body drag"><ul class="wish">${wish}</ul>${fresh.length ? `<h2>New medals</h2><div class="mlist">${fresh.map((m) => `<div>${medalIcon(m)}<span><b>${m.name}</b>${m.desc}</span></div>`).join('')}</div>` : ''}${win && nx?.gives.length ? `<h2>Unlocked for the next mission</h2><div class="unl">${nx.gives.map((id) => `<figure><img src="${ctx.thumbs()[id]}" alt=""><figcaption>${nameOf(id)}</figcaption></figure>`).join('')}</div>` : ''}${win ? '' : `<p class="tip">${P.diff === 'Easy' ? 'Repair your turrets with Builders between attacks, and keep training while you wait.' : 'Easy sends smaller attacks. You can change the difficulty on the campaign map and keep your stars.'}</p>`}<h2>Score</h2>${table}</div></div></div>`, (go) => { if (go === 'again') ctx.start(L.id); else if (go === 'menu') ctx.toHome(); else ctx.toMap(go === 'on' ? nx.id : L.id); });
   got.filter(Boolean).forEach((_, i) => setTimeout(() => ctx.audio.play('star', null, 1, 1 + i * 0.122), 900 + i * 420)); // one after another, each a step higher
 }
