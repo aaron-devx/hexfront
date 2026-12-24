@@ -16,7 +16,7 @@ export const phoneSetup = (P) => `<form class="sheet" id="setup">
   <div class="lc"><h1>HexFront</h1><div class="pic"><canvas id="mapbig" aria-hidden="true"></canvas><div class="lg"><span style="--c:#2E86FF"><i></i>Your team</span><span style="--c:#EF4444"><i></i>Enemies</span></div></div><div class="cap"><h3 id="mapname"></h3><p id="mapsay"></p></div><div class="maps">${P.maps}</div></div>
   <div class="rc"><div class="body"><h2 class="hd">Enemy difficulty</h2><div class="seg" id="diff">${P.diff}</div><div id="stats"></div><p id="say"></p>${P.ally}
     ${fold('more', 'More settings', `${P.peace}<div class="opt one">${P.perBot}</div>${P.bots}<h2>Rules</h2><div class="opt">${P.rules}</div><h2>Display</h2>${P.quality}<div class="opt one">${P.fps30}</div>`)}${fold('ctl', 'Touch controls', HELP)}</div>
-  <div class="foot">${P.full}<button class="primary" id="start">Start 3v3 match</button></div></div></form>`;
+  <div class="foot"><button type="button" class="plain" id="home">Back</button>${P.full}<button class="primary" id="start">Start 3v3 match</button></div></div></form>`;
 const fold = (id, name, html) => `<button type="button" class="fold" data-fold="${id}" aria-expanded="false" aria-controls="f-${id}"><span>${name}</span>${icon('chevron')}</button><div class="folded" id="f-${id}" hidden>${html}</div>`;
 export function toggleFold(b) { const box = $('#f-' + b.dataset.fold), open = box.hidden; box.hidden = !open; b.setAttribute('aria-expanded', open); if (open) { const s = b.closest('.body'); s.scrollTo({ top: b.offsetTop - s.offsetTop - 6, behavior: 'smooth' }); } }
 

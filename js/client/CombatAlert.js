@@ -29,7 +29,7 @@ export class CombatAlert {
   focus() { let b = null, bs = 0; for (const s of this.spots) { const w = (0.2 + s.i) * level(s) * (1 - (this.t - s.at) / KEEP); if (w > bs) { bs = w; b = s; } } return b ? [b.x, b.z] : null; }
   go(s) { if (!s) return; this.g.audio.play('click'); this.g.cam.jump(s.x, s.z); }
   // Words: what is being hit, and whose ground it is on
-  place(s) { const { sim } = this.g, G = sim.map.grid, h = G.atWorld(s.x, s.z); let b = null, bd = 8.5; if (h >= 0) for (const p of sim.players) { const d = G.dist(p.core.hex, h); if (d < bd) { bd = d; b = p; } } return !b ? 'mid-map' : b.idx === 0 ? 'your base' : `${b.slot}\u2019s base`; }
+  place(s) { const { sim } = this.g, G = sim.map.grid, h = G.atWorld(s.x, s.z); let b = null, bd = 8.5; if (h >= 0) for (const p of sim.players) { if (p.coreless) continue; const d = G.dist(p.core.hex, h); if (d < bd) { bd = d; b = p; } } return !b ? 'mid-map' : b.idx === 0 ? 'your base' : `${b.slot}\u2019s base`; }
   what(s) { if (!s.incoming) return this.place(s) === 'your base' ? 'Your army is fighting back' : 'Your army is attacking'; if (s.kind === 'core') return s.own ? 'Your Core is under attack' : `${s.name.replace("'", '\u2019')} is under attack`; return s.kind === 's' ? `${s.name} under attack` : 'Your units are under fire'; }
   short(s) { if (!s.incoming) return 'Your attack'; if (s.kind === 'core') return s.own ? 'Your Core' : s.name.replace("'", '\u2019'); return s.kind === 's' ? `${s.name} hit` : 'Units under fire'; }
   update(dt) {

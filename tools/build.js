@@ -4,8 +4,8 @@
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { build } from 'esbuild';
 const ROOT = path.resolve(import.meta.dirname, '..'), WEB = path.join(ROOT, 'dist/web'), APP = path.join(ROOT, 'dist/www'), read = (f) => fs.readFileSync(path.join(ROOT, f));
 const once = (text, from, to) => { if (text.split(from).length !== 2) throw new Error('expected exactly one: ' + from); return text.replace(from, () => to); };
-const target = ['chrome87', 'safari15'], js = await build({ entryPoints: [path.join(ROOT, 'js/client/main.js')], bundle: true, minify: true, format: 'esm', target, legalComments: 'none', write: false }), css = await build({ stdin: { contents: ['fonts', 'style', 'phone', 'phone-sheets'].map((f) => `@import "./${f}.css";`).join('\n'), resolveDir: path.join(ROOT, 'css'), loader: 'css' }, bundle: true, minify: true, target, external: ['*.woff2'], write: false });
-const LINKS = ['fonts', 'style', 'phone', 'phone-sheets'].map((f) => `<link rel="stylesheet" href="css/${f}.css">\n`).join('');
+const target = ['chrome87', 'safari15'], js = await build({ entryPoints: [path.join(ROOT, 'js/client/main.js')], bundle: true, minify: true, format: 'esm', target, legalComments: 'none', write: false }), css = await build({ stdin: { contents: ['fonts', 'style', 'phone', 'phone-sheets', 'story'].map((f) => `@import "./${f}.css";`).join('\n'), resolveDir: path.join(ROOT, 'css'), loader: 'css' }, bundle: true, minify: true, target, external: ['*.woff2'], write: false });
+const LINKS = ['fonts', 'style', 'phone', 'phone-sheets', 'story'].map((f) => `<link rel="stylesheet" href="css/${f}.css">\n`).join('');
 const HEAD = `<meta name="description" content="A 3v3 hexagon strategy game in 3D. Build a base, train an army and destroy three enemy Cores. Works offline.">
 <meta name="theme-color" content="#0E1526">
 <meta name="apple-mobile-web-app-title" content="HexFront">
