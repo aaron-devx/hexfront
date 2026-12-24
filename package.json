@@ -1,0 +1,9 @@
+{
+  "name": "hexfront",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A 3v3 hexagon strategy game in 3D that runs in the browser, on Android and on the iPhone, with no internet.",
+  "type": "module",
+  "scripts": { "build": "node tools/build.js", "start": "python3 -m http.server 5500" },
+  "devDependencies": { "esbuild": "^0.28.0" }
+}
