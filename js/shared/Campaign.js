@@ -1,13 +1,15 @@
-// Story mode as data: ten missions, what each one unlocks, who is waiting there and what has to be done.
+// Story mode as data: eight chapters of ten missions. Chapter 1 is here, you against one enemy; chapters 2 to 8 are in TeamCampaign.js. It says
+// for each mission: what each one unlocks, who is waiting there and what has to be done.
 // StoryDirector.js plays a mission on the simulation, Story.js draws the menus, Lessons.js holds the step-by-step teaching.
 //   gives    what the player can build and train from this mission on (added to everything before it)
 //   base     enemy and allied buildings that already stand: [slot, type, [q, v], 'target'?, side?]; targets are what a 'raze' goal counts
 //   guards   units that hold their ground: [slot, type, count, [q, v]]
 //   waves    attacks on the player: { at: second, from: [q, v], units, needs: a building that must still stand, say }
-//   goals    all of them have to be met. raze: destroy the targets, cores: destroy every red Core, waves: beat every attack, income: coins a minute
+//   goals    all of them have to be met. raze: destroy the targets, cores: destroy every red Core, waves: beat every attack, income: coins a minute. Chapters 2 to 8 add king, hold and earn
 //   third    the third star: { time } finish within these seconds, or { lost } lose no more than this many buildings
-const slot = 3; // R1 leads the red side in every mission
-export const LEVELS = [
+import { TEAM_CHAPTERS } from './TeamCampaign.js';
+const slot = 3; // Raske leads the red side in every mission
+const FIRST = [
   {
     id: 'landfall', name: 'Landfall', at: [9, 70], coins: 3200, fog: false, gives: ['builder', 'gunner', 'farm', 'training_camp'],
     brief: 'The Red Crown drove us off our islands. Tonight we came back. Raise a camp on this shore, then break the raiders\u2019 outpost in the east.', goal: 'Destroy the raider outpost',
@@ -71,13 +73,16 @@ export const LEVELS = [
     goals: [{ t: 'cores' }], third: { time: 1020 },
   },
   {
-    id: 'red_crown', name: 'The Red Crown', at: [50, 14], coins: 20000, fog: true, gives: [], bots: { 1: 'ally', 3: 'foe', 4: 'foe' },
-    brief: 'The capital. Two Cores, two commanders, and every trick they know. You have everything too, and a friend on your left flank. Finish it.', goal: 'Destroy both red Cores',
+    id: 'red_crown', name: 'The Red Crown', at: [50, 14], coins: 20000, fog: true, gives: [], bots: { 3: 'foe' },
+    brief: 'General Raske himself. He builds, trains and thinks like you do, and he knows every trick. Just the two of you now. Finish it.', goal: 'Destroy Raske\u2019s Core',
     base: [], guards: [], waves: [], goals: [{ t: 'cores' }], third: { time: 1500 },
   },
 ];
-LEVELS.forEach((L, i) => { L.n = i + 1; L.all = [...new Set(LEVELS.slice(0, i + 1).flatMap((x) => x.gives))]; });
-export const CHAPTERS = [{ id: 'c1', name: 'The Way Home', levels: LEVELS }];
+export const CHAPTERS = [{ name: 'The Way Home', levels: FIRST }, ...TEAM_CHAPTERS], LEVELS = CHAPTERS.flatMap((c) => c.levels);
+CHAPTERS.forEach((c, k) => { c.n = k + 1; c.levels.forEach((L, i) => { L.ch = k + 1; L.n = i + 1; // where a mission stands on its chapter's chart: the first chapter's route, turned over for the others
+  if (!L.at) { const [x, y] = FIRST[i].at, f = [(a, b) => [a, 98 - b], (a, b) => [101 - a, 98 - b], (a, b) => [a, b + (i % 2 ? 4 : -3)]][k % 3]; L.at = f(x, y); } }); });
+// What the player has by then, and what nobody has yet: units of later chapters stay out of the enemy's hands too
+const EXTRA = TEAM_CHAPTERS.flatMap((c) => c.levels.flatMap((L) => L.gives)); LEVELS.forEach((L, i) => { L.k = i + 1; L.all = [...new Set(LEVELS.slice(0, i + 1).flatMap((x) => x.gives))]; L.later = EXTRA.filter((x) => !L.all.includes(x)); });
 export const level = (id) => LEVELS.find((L) => L.id === id);
 // How the three story difficulties change the numbers of an attack and what an enemy hit is worth
 export const STORY_DIFFS = { Easy: { count: 0.65, dmg: 0.5, foe: 'Easy', say: 'Smaller attacks, half the damage' }, Normal: { count: 1, dmg: 0.8, foe: 'Normal', say: 'The way it was meant to be played' }, Hard: { count: 1.4, dmg: 1, foe: 'Hard', say: 'Bigger attacks at full strength' } };
@@ -89,5 +94,6 @@ export const LEARN = {
   rocketeer: 'Breaks tanks, buildings and helicopters.', medic: 'Heals the soldiers around it.', cannon_turret: 'Breaks tanks and trucks. Weak against soldiers.', hospital: 'Heals everyone within three hexes.', anti_tank_mine: 'Hidden. Explodes under the first enemy that steps on it.',
   vehicle_factory: 'Builds everything on wheels and tracks.', humvee: 'Fast, with room for four soldiers.', light_tank: 'Quick armour for the front.', heavy_tank: 'Slow and very hard to stop.', missile_truck: 'Out-ranges every turret. Hits buildings only.', missile_defense: 'Shoots down siege missiles.',
   harbor: 'Builds ships. Goes in shallow water by a beach.', builder_boat: 'Builds Oil Rigs and Naval Mines at sea.', speedboat: 'The fastest thing on water.', barge: 'Carries eight units across the sea.', oil_rig: 'Earns more than anything else. Needs an oil slick.', naval_mine: 'Waits under the water for enemy ships.',
+  motorcycle: 'Races across the map, sees far and hunts Builders.', watchtower: 'A sniper with a view. Cheap eyes for a border.', flamethrower: 'Burns soldiers and buildings, very close.', mortar: 'Shells over walls and hills from six hexes away.', forward_base: 'Trains and heals soldiers right at the front.', aa_truck: 'Drives with your army and clears the sky.', missile_cruiser: 'Siege missiles from the sea, eight hexes far.', bomber: 'Flies over a base and drops its bombs on it.', artillery: 'A gun that reaches nine hexes.',
   destroyer: 'Heavy guns against ships, coasts and aircraft.', submarine: 'Hidden torpedoes for ships and harbors.', helipad: 'Builds and repairs helicopters.', light_helicopter: 'Flies over everything with guns and missiles.', air_defense: 'Shoots down helicopters.',
 };

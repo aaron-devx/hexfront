@@ -5,7 +5,7 @@ export const CFG = {
   blitz: { income: 2, build: 2, production: 2 },
   bountyStructure: 0.40, bountyUnit: 0.20, sellRefund: 0.50,
   burn: { threshold: 0.30, dps: 7 },
-  pop: { core: 10, house: 5, max: 40 },
+  pop: { core: 10, house: 5, max: 40, crowd: 30 },
   placeRange: 4, builderStack: 0.65,
   peaceTimer: 0, combatAlertSec: 6, coreMaxQueue: 5,
   helipadHealSec: 20, minChainDelay: 0.12,
@@ -14,13 +14,19 @@ export const CFG = {
   gate: { open: 0.9, close: 0.8 }, // seconds to swing
 };
 export const SLOTS = [
-  { slot: 'B1', team: 0, color: '#2E86FF', role: 'human', human: true, label: 'You' },
-  { slot: 'B2', team: 0, color: '#38BDF8', role: 'skirmish_harass' },
-  { slot: 'B3', team: 0, color: '#6366F1', role: 'siege_anchor' },
-  { slot: 'R1', team: 1, color: '#EF4444', role: 'economy_air' },
-  { slot: 'R2', team: 1, color: '#F97316', role: 'skirmish_harass' },
-  { slot: 'R3', team: 1, color: '#DC2626', role: 'siege_naval' },
+  { slot: 'You', team: 0, color: '#2E86FF', role: 'human', human: true, full: 'You' },
+  { slot: 'Mara', team: 0, color: '#38BDF8', role: 'skirmish_harass', full: 'Captain Mara Voss' },
+  { slot: 'Otto', team: 0, color: '#6366F1', role: 'siege_anchor', full: 'Colonel Otto Brandt' },
+  { slot: 'Raske', team: 1, color: '#EF4444', role: 'economy_air', full: 'General Viktor Raske' },
+  { slot: 'Kolt', team: 1, color: '#F97316', role: 'skirmish_harass', full: 'Major Nadia Kolt' },
+  { slot: 'Sorn', team: 1, color: '#DC2626', role: 'siege_naval', full: 'Admiral Edvin Sorn' },
 ];
+// Story missions go up to four against four: two more commanders behind the first six, so every saved setting keeps its place
+export const STORY_SLOTS = [...SLOTS,
+  { slot: 'Ines', team: 0, color: '#2DD4BF', role: 'siege_naval', full: 'Commodore Ines Calder' },
+  { slot: 'Hedda', team: 1, color: '#E879A6', role: 'siege_anchor', full: 'Marshal Hedda Krane' },
+];
+export const coreOf = (p) => (p.idx === 0 ? 'your Core' : `${p.slot}'s Core`);
 export const ROLES = {
   economy_air: 'Economy / air', skirmish_harass: 'Skirmish', siege_anchor: 'Siege anchor', siege_naval: 'Naval siege',
 };

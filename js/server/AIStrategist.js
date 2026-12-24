@@ -166,16 +166,20 @@ export class AIStrategist {
     if (s.type === 'training_camp') {
       Object.assign(W, tier === 0 ? { gunner: 5, scout: 3, shotgunner: 2, rocketeer: 0.6 } : tier === 1 ? { gunner: 3.4, rocketeer: 4, shotgunner: 1, sniper: 1, medic: 0.6, scout: 0.3 } : { gunner: 1.6, rocketeer: 5.5, shotgunner: 0.6, sniper: 2.2, medic: 0.8, scout: 0.2 });
       W.rocketeer += cnt * (foeVeh * 0.9 + foeAir * 2.5); W.sniper = (W.sniper || 0) + cnt * foeInf * 0.35; W.shotgunner += cnt * foeInf * 0.2; W.rocketeer += cnt * (can + gat) * 0.3; W.gunner *= 1 + cnt * Math.min(1, can * 0.15) - cnt * Math.min(0.5, gat * 0.1);
+      W.flamethrower = [0, 0.5, 0.7, 0.9, 1][tier] + cnt * foeInf * 0.12; W.mortar = (n.mortar || 0) >= 2 + tier ? 0 : (sim.time > 540 ? 1.2 : 0) + [0, 0.5, 1, 1.3, 1.6][tier] + cnt * (gat + can) * 0.25;
       if ((n.medic || 0) >= (tier >= 2 ? 3 : 1)) W.medic = 0; if ((n.scout || 0) >= 2 && tier) W.scout = 0;
     } else if (s.type === 'vehicle_factory') {
       Object.assign(W, tier <= 1 ? { light_tank: 2.4, humvee: tier ? 2.6 : 1, heavy_tank: tier ? 2 : 0.5, missile_truck: tier ? 0.6 : 0 } : { heavy_tank: 3, humvee: role === 'skirmish_harass' ? 4 : 3, light_tank: 0.8, missile_truck: role === 'siege_anchor' ? 2.6 : 1.4 });
+      if ((n.motorcycle || 0) < (role === 'skirmish_harass' ? 4 : 2)) W.motorcycle = role === 'skirmish_harass' ? 2 : 0.8; W.aa_truck = (n.aa_truck || 0) < 3 && tier ? foeAir * 2.2 + (board.airSeen ? 0.5 : 0) : 0;
       W.humvee += cnt * foeInf * 0.25; W.heavy_tank += cnt * (foeVeh * 0.4 + gat * 0.6); W.heavy_tank *= 1 - cnt * Math.min(0.45, can * 0.09); if (this.prof.builds_missile_trucks) W.missile_truck += cnt * forts * 0.35; else W.missile_truck = 0;
-      const drag = Math.max(0, (sim.time - 840) / 300); if (W.missile_truck) W.missile_truck += drag * 1.6; W.heavy_tank += drag; if ((n.missile_truck || 0) >= [0, 1, 3, 4, 5][tier] + Math.min(2, Math.floor(drag))) W.missile_truck = 0; if ((n.humvee || 0) >= (role === 'skirmish_harass' ? 9 : 7)) W.humvee = 0;
+      const drag = Math.max(0, (sim.time - 600) / 240); if (W.missile_truck) W.missile_truck += drag * 1.6; W.heavy_tank += drag; if ((n.missile_truck || 0) >= [0, 1, 3, 4, 5][tier] + Math.min(2, Math.floor(drag))) W.missile_truck = 0; if ((n.humvee || 0) >= (role === 'skirmish_harass' ? 9 : 7)) W.humvee = 0;
     } else if (s.type === 'harbor') {
       if (tier < 1) return null; const nav = role === 'siege_naval' || (comp.destroyer || 0) >= 2;
-      if ((n.destroyer || 0) < (nav ? 4 : 1)) W.destroyer = 3; if ((n.submarine || 0) < (nav ? 2 : 0) + (comp.destroyer ? 1 : 0)) W.submarine = 1.5; if ((n.speedboat || 0) < (nav ? 3 : 2)) W.speedboat = n.speedboat ? 1.2 : 2.2;
+      if ((n.destroyer || 0) < (nav ? 4 : 1)) W.destroyer = 3; if ((n.submarine || 0) < (nav ? 2 : 0) + (comp.destroyer ? 1 : 0)) W.submarine = 1.5; if ((n.missile_cruiser || 0) < (nav && tier >= 2 ? 2 : 0) && n.destroyer) W.missile_cruiser = 2; if ((n.speedboat || 0) < (nav ? 3 : 2)) W.speedboat = n.speedboat ? 1.2 : 2.2;
       if (!n.barge && sim.time > [0, 420, 300, 260, 220][tier] && (nav || tier >= 3)) W.barge = 3;
-    } else if (s.type === 'helipad') { if ((n.light_helicopter || 0) < [0, 1, 2, 3, 4][tier]) W.light_helicopter = 1; }
+    } else if (s.type === 'helipad') { if ((n.light_helicopter || 0) < [0, 1, 2, 3, 4][tier]) W.light_helicopter = 1; if (tier >= 2 && (n.bomber || 0) < tier - 1) W.bomber = 0.8; }
+    else if (s.type === 'forward_base') Object.assign(W, { gunner: 1.5, rocketeer: 4 + foeVeh * 0.5, flamethrower: 1, mortar: (n.mortar || 0) < 3 ? 1.2 : 0 });
+    for (const u in W) if (!sim.can(this.p, u)) W[u] = 0;
     if (cyc < 3000) for (const u in W) if (UNITS[u].cost > 5000) W[u] *= 0.3;
     let sum = 0; for (const u in W) sum += Math.max(0, W[u]); if (sum <= 0) return null; let r = sim.rnd() * sum; for (const u in W) { r -= Math.max(0, W[u]); if (r <= 0 && W[u] > 0) return u; } return null;
   }
@@ -228,7 +232,7 @@ export class AIStrategist {
     const { sim, p } = this, err = sim.build.check(p, type, hex, false); if (!err) { this.board.claims.set(hex, { owner: p.idx, at: sim.time }); return this.do({ type: 'build', btype: type, hex }); }
     if (!err.startsWith('Too far') || this.expedition) return false; const crew = type === 'oil_rig' ? this.c.boats : this.c.builders; if (!crew.length || (type !== 'oil_rig' && crew.length < 2)) return false;
     const u = crew.filter((x) => !x.inside && !x.ploy).sort((a, b) => sim.map.grid.dist(a.hex, hex) - sim.map.grid.dist(b.hex, hex))[0]; if (!u) return false;
-    if (!sim.path.find(p.team, u.domain, u.hex, hex, { within: 3 }).reached) { this.board.claims.set(hex, { owner: (p.idx + 1) % 6, at: sim.time }); return false; }
+    if (!sim.path.find(p.team, u.domain, u.hex, hex, { within: 3 }).reached) { this.board.claims.set(hex, { owner: (p.idx + 1) % sim.players.length, at: sim.time }); return false; }
     this.expedition = { type, hex, id: u.id, at: sim.time }; this.board.claims.set(hex, { owner: p.idx, at: sim.time }); sim.goNear(u, hex, 2); u.order = { t: 'move', hex }; u.holdUntil = sim.time + 40 * this.K; return null;
   }
   expeditions() {
@@ -241,8 +245,12 @@ export class AIStrategist {
   // ---- defence planner ----
   defences(c, add, t, cyc) {
     const { sim, p, tier, board, role } = this, n = c.n, G = sim.map.grid, m = sim.map; if (tier === 0) { if (t > 300 && !n.gatling_turret) add(41, 3000, () => this.placeBase('gatling_turret', 'turret'), false); else if (t > 420 && !n.cannon_turret) add(40, 3500, () => this.placeBase('cannon_turret', 'turret'), false); return; }
-    const nc = n.cannon_turret || 0, ng = n.gatling_turret || 0, tur = nc + ng, goalT = Math.min(10, [0, 2, 3, 4, 5][tier] + (role === 'siege_anchor' ? 1 : 0)) - Math.floor(Math.max(0, t - 840) / 150); // fewer replacements as a match drags on, so stand-offs end. Which turret: whatever the enemy brings, otherwise an even mix
+    const packed = sim.players.filter((q) => !q.absent).length > 6; // four bases side by side cover each other
+    const nc = n.cannon_turret || 0, ng = n.gatling_turret || 0, tur = nc + ng, goalT = Math.min(10, [0, 2, 3, 4, 5][tier] + (role === 'siege_anchor' ? 1 : 0)) - Math.floor(Math.max(0, t - (packed ? 540 : 840)) / 150) - (packed ? 1 : 0); // fewer replacements as a match drags on, so stand-offs end. Which turret: whatever the enemy brings, otherwise an even mix
     if (tur < goalT && t > [0, 200, 170, 150, 130][tier] && cyc > 4000) { const C = board.comp || {}, inf = (C.gunner || 0) + (C.shotgunner || 0) + (C.sniper || 0) + (C.rocketeer || 0), veh = ((C.light_tank || 0) + (C.heavy_tank || 0) + (C.humvee || 0)) * 2, lean = Math.max(-1.5, Math.min(1.5, (inf - veh) * 0.25)), ty = ng - nc < lean + 0.5 && ng < 8 ? 'gatling_turret' : 'cannon_turret'; add(50 - tur * 3, STRUCTURES[ty].cost, () => (tur % 2 ? this.placeBase(ty, 'turret') : this.guardOil(ty)), false); }
+    if (sim.can(p, 'watchtower') && (n.watchtower || 0) < (packed ? 1 : [0, 1, 2, 2, 3][tier]) && t > 150) add(38, 1200, () => this.placeBase('watchtower', 'turret'), false);
+    if (sim.can(p, 'artillery') && tier >= 2 && (n.artillery || 0) < (packed ? 1 : tier - 1) && (!packed || t < 840) && cyc > 8000 && t > 300) add(45, 14000, () => this.placeBase('artillery', 'turret'), false);
+    if (sim.can(p, 'forward_base') && tier >= 2 && !n.forward_base && cyc > 7000 && t > 260) add(49, 9000, () => this.placeForward('forward_base'), false);
     const hitBySiege = board.siegeHit, hitByAir = board.airHit;
     const wantMD = tier === 1 ? hitBySiege : tier >= 2 ? board.siegeSeen && t > 260 : false, wantAA = tier === 1 ? hitByAir : tier >= 2 ? board.airSeen || t > [0, 0, 540, 420, 360][tier] : false;
     if (wantMD && (n.missile_defense || 0) < [0, 1, 2, 3, 4][tier] && cyc > 6000) add(53 - (n.missile_defense || 0) * 6, 16000, () => this.placeNear('missile_defense', (n.missile_defense || 0) % 2 ? this.oilHex() : this.home, 3) || this.placeBase('missile_defense', 'turret'), false);
@@ -299,11 +307,13 @@ export class AIStrategist {
     const { sim, p, tier, board, role } = this, G = sim.map.grid, cores = this.enemyCores.filter((c) => sim.players[c.idx].alive); if (!cores.length) return null;
     const list = [...board.known.values()].filter((k) => sim.players[k.owner].alive && !STRUCTURES[k.type].mine && k.type !== 'wall' && k.type !== 'gate' && k.type !== 'oil_rig' && k.type !== 'harbor');
     if (tier === 0) { list.sort((a, b) => G.dist(a.hex, this.home) - G.dist(b.hex, this.home)); return list[0]?.hex ?? cores.sort((a, b) => G.dist(a.hex, this.home) - G.dist(b.hex, this.home))[0].hex; }
-    const team = tier >= 2 || (tier === 1 && sim.time > 720); if (team && board.joint && sim.players[board.joint.owner].alive) return board.joint.hex;
+    const wish = p.team === 0 && sim.story ? sim.story.targets.filter((s) => !s.dead) : []; // your friends know what the mission is about
+    const team = tier >= 2 || (tier === 1 && (sim.time > 720 || (p.team === 0 && !!sim.story))); if (team && board.joint && sim.players[board.joint.owner].alive) return board.joint.hex;
     // Pick a victim: nearest for Normal, weakest and least defended for higher tiers.
-    const sc = cores.map((c) => { const q = sim.players[c.idx]; let s = G.dist(c.hex, this.home); if (c.idx === this.schemes.foe && sim.time < this.schemes.angry) s -= 7; if (tier >= 2) { s += board.enemyPower(c.hex, 7) / 2500; if (board.known.has(q.core.id) || tier >= 3) s -= (1 - q.core.hp / q.core.maxHp) * 14; } return [s, c]; }).sort((a, b) => a[0] - b[0]);
+    const sc = cores.map((c) => { const q = sim.players[c.idx]; let s = G.dist(c.hex, this.home) - (q.core.target && p.team === 0 ? 16 : 0) - wish.filter((x) => x.owner === c.idx).length * 6 - (c.idx === 0 && tier >= 4 && sim.story ? 8 : 0); if (c.idx === this.schemes.foe && sim.time < this.schemes.angry) s -= 7; if (tier >= 2) { s += board.enemyPower(c.hex, 7) / 2500; if (board.known.has(q.core.id) || tier >= 3) s -= (1 - q.core.hp / q.core.maxHp) * 14; } return [s, c]; }).sort((a, b) => a[0] - b[0]);
     const victim = sc[0][1]; let hex = victim.hex;
     if (tier >= 3 || role === 'skirmish_harass') { const eco = list.filter((k) => k.owner === victim.idx && STRUCTURES[k.type].income_per_cycle && k.type !== 'core' && G.dist(k.hex, victim.hex) > 3); if (eco.length && sim.rnd() < 0.45) hex = eco[0].hex; }
+    const mark = wish.filter((x) => x.owner === victim.idx)[0]; if (mark && sim.rnd() < 0.7) hex = mark.hex;
     if (team) board.joint = { hex, owner: victim.idx, by: p.idx, until: sim.time + 100 * this.K, at: sim.time, ready: new Set(), lane: -1 };
     return hex;
   }
@@ -319,7 +329,7 @@ export class AIStrategist {
       if (gone) { const nx = this.nextNear(mid); if (nx < 0) { this.endAttack(g, false); return; } A.hex = nx; A.until = t + 70; if (this.act()) this.do({ type: 'amove', ids: g.map((u) => u.id), hex: nx }); return; }
       if (A.legs && A.leg < A.legs.length) { // hold at each waypoint until most of the column has caught up
         const L = A.legs[A.leg], here = g.filter((u) => G.dist(u.hex, L) <= (A.leg === A.legs.length - 1 ? 5 : 4)).length, fight = g.filter((u) => u.engaged).length;
-        const J = (tier >= 2 || late) && A.leg === 0 ? board.joint : null; // last stop before the enemy bridge: wait for partners and for the odds
+        const J = (tier >= 2 || late || (p.team === 0 && sim.story)) && A.leg === 0 ? board.joint : null; // last stop before the enemy bridge: wait for partners and for the odds
         if (J && t - A.legAt < 60 * this.K) {
           if (here >= g.length * 0.6) J.ready.add(p.idx); const mates = sim.bots.filter((b) => b && b.p.team === p.team && b.p.alive && b.mode === 'attack' && b.atk?.hex === A.hex && b !== this && !b.atk.ping), late = mates.some((b) => !J.ready.has(b.p.idx) && b.atk.leg <= A.leg);
           let mine = 0; for (const u of sim.foes[1 - p.team]) if (u.kind === 'u' && u.def.weapons.length && G.dist(u.hex, L) <= 6) mine += val(u);
@@ -328,14 +338,17 @@ export class AIStrategist {
         }
         const lastLeg = A.leg === A.legs.length - 1, mid = A.leg > 0; if (here >= g.length * (lastLeg ? 0.6 : mid ? 0.65 : 0.75) || (t - A.legAt > (lastLeg ? 20 : mid ? 24 : 40) * this.K && here >= Math.min(6, g.length * 0.4)) || t - A.legAt > (lastLeg ? 32 : mid ? 48 : 70) * this.K) { A.leg++; A.legAt = t; const nx = A.legs[A.leg] ?? A.hex, go = g.filter((u) => G.dist(u.hex, L) <= 15 || tier < 2), late = g.filter((u) => !go.includes(u));
           if (A.leg === A.legs.length && g.length < A.size * [0, 0.35, 0.4, 0.4, 0.4][tier] && !A.ping) { this.endAttack(g, true); this.nextWave = t + 12; return; } // too few made it: fall back and regroup rather than feed
-          if (A.leg === A.legs.length) { A.start = Math.max(3, go.length); A.until = t + 110 * this.K; late.forEach((u) => { u.ai = 'main'; u.pace = 0; }); if (late.length && this.act()) this.do({ type: 'move', ids: late.map((u) => u.id), hex: this.staging }); const core = tier >= 1 && tgtS?.type === 'core' ? tgtS : null, first = core ? go.filter((u) => u.domain === 'land_vehicle' && u.type !== 'missile_truck') : go; A.rush = core ? t : 0; if (this.act()) this.do(core && first.length ? { type: 'attack', ids: first.map((u) => u.id), target: core.id } : { type: 'amove', ids: go.map((u) => u.id), hex: nx }); }
+          if (A.leg === A.legs.length) { A.start = Math.max(3, go.length); A.until = t + 110 * this.K; late.forEach((u) => { u.ai = 'main'; u.pace = 0; }); if (late.length && this.act()) this.do({ type: 'move', ids: late.map((u) => u.id), hex: this.staging }); const core = tier >= 1 && tgtS?.type === 'core' ? tgtS : null, first = core ? go.filter((u) => u.domain === 'land_vehicle' && u.type !== 'missile_truck') : go; const guns = core ? this.guns(go) : []; if (guns.length > 1) { A.shell = t; A.until += 60 * this.K; if (this.act()) this.do({ type: 'attack', ids: guns.map((u) => u.id), target: core.id }); return; } A.rush = core ? t : 0; if (this.act()) this.do(core && first.length ? { type: 'attack', ids: first.map((u) => u.id), target: core.id } : { type: 'amove', ids: go.map((u) => u.id), hex: nx }); }
           else if (this.act()) this.do({ type: 'amove', ids: g.map((u) => u.id), hex: nx }); }
         else if (fight < g.length * 0.3) { const lost = g.filter((u) => !u.order && !u.engaged && G.dist(u.hex, L) > 5); if (lost.length) this.send(lost, L); }
         const join2 = fighters.filter((u) => u.ai !== 'atk'); if (A.leg === 0 && join2.length) { join2.forEach((u) => { u.ai = 'atk'; }); this.send(join2, L); } return;
       }
       const boss = tgtS && tgtS.type === 'core' && tgtS.team !== p.team ? tgtS : null;
+      if (boss && A.shell && !A.rush) { // siege first: whatever outranges the beam works on the Core, the rest keeps it safe
+        const guns = this.guns(g), more = guns.filter((u) => u.focus !== boss.id); if (guns.length && t - A.shell < 75 * this.K && boss.hp > boss.maxHp * 0.45) { if (more.length && this.act()) this.do({ type: 'attack', ids: more.map((u) => u.id), target: boss.id }); const lost = g.filter((u) => !guns.includes(u) && !u.order && !u.engaged && G.dist(u.hex, A.legs[A.legs.length - 1]) > 4); if (lost.length) this.send(lost, A.legs[A.legs.length - 1]); return; }
+      }
       if (boss && tier >= 1) { // the assault: armour soaks the beam first, rocketeers and everyone else follow
-        const can = (u) => u.focus !== boss.id && u.type !== 'medic' && u.def.weapons.some((w) => sim.combat.canHit(w, boss)); const tanks = g.filter((u) => u.domain === 'land_vehicle' && u.type !== 'missile_truck' && can(u)), rest = g.filter((u) => u.domain !== 'land_vehicle' && u.type !== 'shotgunner' && can(u));
+        const can = (u) => u.focus !== boss.id && u.type !== 'medic' && u.def.weapons.some((w) => sim.combat.canHit(w, boss)); const tanks = g.filter((u) => u.domain === 'land_vehicle' && u.type !== 'missile_truck' && u.type !== 'aa_truck' && can(u)), rest = g.filter((u) => u.domain !== 'land_vehicle' && u.type !== 'shotgunner' && can(u));
         if (tanks.length && !A.rush) { A.rush = t; if (this.act()) this.do({ type: 'attack', ids: tanks.map((u) => u.id), target: boss.id }); }
         else if (rest.length && (!A.rush || t - A.rush > 1.6)) { A.rush = A.rush || t; if (this.act()) this.do({ type: 'attack', ids: [...tanks, ...rest].map((u) => u.id), target: boss.id }); }
       }
@@ -367,6 +380,7 @@ export class AIStrategist {
     const near = (h) => { for (const c of G.disc(h, 3)) if (sim.path.open(this.p.team, 'infantry', c) && !sim.structAt[c] && sim.map.level[c] === sim.map.level[h]) return c; return this.staging; }, L = lanes[k].legs, out = L.map((h, n) => (n < L.length - 1 ? near(h) : h));
     return out.filter((h) => h >= 0 && (sim.map.pass[h] & 1) && !sim.players.some((q) => q.team !== this.p.team && q.alive && G.dist(q.core.hex, h) <= 5));
   }
+  guns(g) { return g.filter((u) => u.type === 'missile_truck' || u.type === 'mortar'); } // they shoot further than a Core
   siegeTarget(u) { const { sim, p } = this, G = sim.map.grid; let b = null, bs = 1e9; for (const e of sim.foes[p.team]) if (e.kind === 's' && !e.dead && e.vis[p.team] && !e.def.mine) { const s = G.dist(e.hex, u.hex) - (e.def.weapon ? 4 : 0) - (this.tier >= 4 && (e.type === 'wall' || e.type === 'gate') ? 3 : 0); if (s < bs) { bs = s; b = e; } } return bs < 12 ? b : null; }
   nextNear(mid) { const { sim, p, board } = this, G = sim.map.grid; let b = -1, bs = 1e9; for (const k of board.known.values()) { if (!sim.players[k.owner].alive || STRUCTURES[k.type].mine || k.type === 'oil_rig') continue; const s = G.dist(k.hex, mid) + (k.type === 'wall' ? 6 : 0) - (k.type === 'core' ? 3 : 0); if (s < bs) { bs = s; b = k.hex; } } if (b < 0) { const c = this.enemyCores.filter((x) => sim.players[x.idx].alive).sort((x, y) => G.dist(x.hex, mid) - G.dist(y.hex, mid))[0]; if (c) b = c.hex; } void p; return b; }
   endAttack(g, back) { // learn from it: a wave that was wiped out makes the next one bigger, a broken Core resets that

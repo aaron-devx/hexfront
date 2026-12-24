@@ -13,7 +13,7 @@ export class EconomySystem {
   ipm(p) { return Math.round(this.incomePerCycle(p) * 60 / CFG.incomeInterval); }
   popCap(p) {
     let c = 0; for (const s of p.structs) if (s.done && !s.dead) c += s.def.housing_provided || 0;
-    return Math.min(CFG.pop.max, c);
+    return Math.round(Math.min(p.human || this.sim.players.length < 7 || !this.sim.players.every((q) => !q.absent) ? CFG.pop.max : CFG.pop.crowd, c) * (p.recruits || 1));
   }
   tick(dt) {
     const { sim } = this;

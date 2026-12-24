@@ -3,6 +3,8 @@
 //   radius  size of the board          look    colours (a key of PALETTES)
 //   cores   player slot -> [q, v]       front   [home, enemy]: the ends of the road the commanders use
 import { T } from '../shared/GameConfig.js';
+import { TEAM_CHAPTERS } from '../shared/TeamCampaign.js';
+import { board } from './TeamBoards.js';
 const { DEEP, GRASS, MOUNTAIN, FOREST, BUSH, FARM, GOLD, OIL, RAMP } = T, k = (q, v) => q + ',' + v, far = (q, v) => Math.max(Math.abs(q), Math.abs(q) / 2 + Math.abs(v));
 const wave = (q, v, f, p = 0) => Math.sin(q * f + p) * 0.6 + Math.sin(v * f * 1.31 + p * 1.7) * 0.6, oval = (q, v, x, y, rx, ry) => ((q - x) / rx) ** 2 + ((v - y) / ry) ** 2;
 // Single hexes by terrain; the first list that names a hex wins
@@ -71,13 +73,15 @@ const J = spots({
 });
 const STORM = { name: 'Storm Bay', look: 'temperate_island_3v3', radius: 16, cores: { 0: [-10, 6], 3: [9, -7.5] }, front: [[-10, 6], [9, -7.5]], cell(q, v) { const land = far(q, v) < 15.2 && (oval(q, v, -10, 6, 5, 4) <= 1 || oval(q, v, 1, 10.5, 4.6, 2.2) <= 1 || oval(q, v, 9, -7, 4.8, 4.2) <= 1 || oval(q, v, -8, -7, 2.6, 2) <= 1); return land ? put(J, q, v, 0) : [J.get(k(q, v)) === OIL ? OIL : DEEP, -1]; } };
 
-// 10. The red capital: a river, three bridges, two enemy Cores and an ally at your side
+// 10. The red capital: a river, three bridges, and one enemy commander with a whole coast to grow into
 const L = spots({
   farm: [[-14, 5], [-13, 6.5], [-13, 4.5], [-15, 6.5], [-14, -6], [-13, -4.5], [-13, -6.5], [-15, -4.5], [14, -5], [13, -6.5], [13, -4.5], [15, -6.5], [14, 6], [13, 4.5], [13, 6.5], [15, 4.5], [-6, 0], [6, 0], [-6, 11], [6, -11]],
   gold: [[-11, 7.5], [-11, -7.5], [11, 7.5], [11, -7.5], [-9, 0.5], [9, -0.5], [-4, -10], [4, 10]], oil: [[0, 14], [0, -14], [-1, 7.5], [1, -7.5]], peak: [[-10, 3], [-10, -3], [10, 3], [10, -3], [-7, 5.5], [7, -5.5], [-7, -5.5], [7, 5.5]],
   tree: [[-16, 0], [-15, 0.5], [-16, 1], [16, 0], [15, -0.5], [16, -1], [-9, 11.5], [9, -11.5], [-9, -11.5], [9, 11.5], [-12, 0], [12, 0], [-5, 5.5], [5, -5.5], [-17, 3.5], [17, -3.5]], bush: [[-8, 2], [8, -2], [-8, -2], [8, 2], [-5, 9.5], [5, -9.5], [-5, -8.5], [5, 8.5], [-4, 2], [4, -2], [-11, 2.5], [11, -2.5]],
 });
 const crown = (v) => Math.sin(v * 0.32) * 1.8;
-const CROWN = { name: 'The Red Crown', look: 'maple_river', radius: 19, cores: { 0: [-14, 6], 1: [-14, -5], 3: [14, -6], 4: [14, 5] }, front: [[-14, 6], [14, -6]], bridges: [{ from: [-3, -0.5], d: 0 }, { from: [-5, -9.5], d: 0 }, { from: [-1, 9.5], d: 0 }], cell(q, v) { if (far(q, v) > 17.6 + wave(q, v, 0.7, 2) * 0.6) return [DEEP, -1]; if (Math.abs(q - crown(v)) <= 1.7) return [L.get(k(q, v)) === OIL ? OIL : DEEP, -1]; if (L.get(k(q, v)) === OIL) return [GRASS, 0]; return put(L, q, v, 0); } };
+const CROWN = { name: 'The Red Crown', look: 'maple_river', radius: 19, cores: { 0: [-14, 6], 3: [14, -6] }, front: [[-14, 6], [14, -6]], bridges: [{ from: [-3, -0.5], d: 0 }, { from: [-5, -9.5], d: 0 }, { from: [-1, 9.5], d: 0 }], cell(q, v) { if (far(q, v) > 17.6 + wave(q, v, 0.7, 2) * 0.6) return [DEEP, -1]; if (Math.abs(q - crown(v)) <= 1.7) return [L.get(k(q, v)) === OIL ? OIL : DEEP, -1]; if (L.get(k(q, v)) === OIL) return [GRASS, 0]; return put(L, q, v, 0); } };
 
 export const STORY_MAPS = { landfall: LANDFALL, narrow_pass: PASS, harvest_hills: HILLS, whisper_woods: WOODS, frostfire: ICE, mesa_run: MESA, cinder_keep: FORT, coral_straits: ISLES, storm_bay: STORM, red_crown: CROWN };
+// Chapters 2 to 8: made when they are first needed
+for (const c of TEAM_CHAPTERS) for (const L of c.levels) { let b = null; Object.defineProperty(STORY_MAPS, L.id, { enumerable: true, get: () => (b ||= board({ kind: L.land[0], look: L.land[1], name: L.name, blue: L.team[0], red: L.team[1], ...L.land[2] })) }); }

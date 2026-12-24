@@ -8,6 +8,10 @@ import { AI_PROFILES } from './AIDifficultyProfiles.js';
 // Two turrets, each good at one job. The Cannon Turret breaks vehicles and struggles with soldiers; the Gatling Turret mows down
 // soldiers and barely scratches armour. Missile Trucks out-range both, Rocketeers and groups of tanks wear them down.
 ARMOR_MATRIX.turret_cannon = { infantry: 0.3, light_vehicle: 1.35, heavy_vehicle: 1.5, structure: 1, naval: 1, air: 0 };
+ARMOR_MATRIX.flame = { infantry: 1.35, light_vehicle: 0.55, heavy_vehicle: 0.25, structure: 1.1, naval: 0, air: 0 };
+ARMOR_MATRIX.mortar_shell = { infantry: 1, light_vehicle: 0.6, heavy_vehicle: 0.45, structure: 0.8, naval: 0, air: 0 };
+ARMOR_MATRIX.howitzer = { infantry: 0.8, light_vehicle: 1, heavy_vehicle: 0.9, structure: 0.7, naval: 0, air: 0 };
+ARMOR_MATRIX.bomb = { infantry: 0.9, light_vehicle: 1.1, heavy_vehicle: 1, structure: 1.3, naval: 0.8, air: 0 };
 ARMOR_MATRIX.gatling = { infantry: 1.2, light_vehicle: 0.3, heavy_vehicle: 0.12, structure: 0.2, naval: 0.2, air: 0 };
 if (!STRUCTURES.gatling_turret) {
   const g = { id: 'gatling_turret', name: 'Gatling Turret', category: 'Defense', cost: 3000, hp: 1600, build_time_sec: 16, max_builders: 3, limit_per_player: 8, placement_rule: 'any_buildable_land_hex', vision_radius_hex: 5, weapon: { type: 'dual_gatling', projectile_class: 'gatling', damage: 26, reload_sec: 0.2, range_hex: 4, targets: ['infantry', 'light_vehicle', 'heavy_vehicle', 'naval'] } };
@@ -36,13 +40,17 @@ export const UNIT_TUNING = {
   light_helicopter: { hp: 2300, w: [[45, 0.25, 4], [380, 5.0, 4]] },
 };
 export const STRUCTURE_TUNING = {
-  core: { hp: 15000, w: [60, 0, 5], beam: true }, // a steady laser: 60 damage a second
+  core: { hp: 15000, w: [60, 0, 5], beam: true }, // a laser that is always on; its real damage is in BEAM_HEAT below
   farm: { hp: 700 }, oil_pump: { hp: 1100 }, gold_mine: { hp: 1400 }, oil_rig: { hp: 1700 }, house: { hp: 1000 }, radar_tower: { hp: 1000 },
   training_camp: { hp: 1600 }, vehicle_factory: { hp: 2100 }, harbor: { hp: 2300 }, hospital: { hp: 1400 }, helipad: { hp: 2300 },
   // A wall now covers one side of a hex, and a straight line crosses about two sides per hex, so each piece costs half as much.
   wall: { hp: 1600, cost: 300 }, gate: { hp: 1500, cost: 500 },
   cannon_turret: { hp: 1800, w: [280, 2, 5] }, missile_defense: { hp: 2800 }, air_defense: { hp: 2300 },
 };
+// The Core's laser heats up on one target and starts cold on the next. Damage a second, one entry for every BEAM_STEP seconds on the same target.
+// Soldiers: steady steps. Anything with armour, ships and aircraft: starts higher and doubles.
+export const BEAM_STEP = 0.7, BEAM_HEAT = { infantry: [70, 140, 210, 280, 350, 420], other: [250, 500, 1000, 1600] };
+export const beamHeat = (armor, t) => { const L = armor === 'infantry' ? BEAM_HEAT.infantry : BEAM_HEAT.other; return L[Math.min(L.length - 1, Math.floor(t / BEAM_STEP))]; };
 export const REPAIR_PER_SEC = 60;
 // How hard each tier hits the player's team. dmg and core scale the enemy bots only; ally is the brain your allies get on "Automatic";
 // allyWave holds back their first push so the player gets to lead.

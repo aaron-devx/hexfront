@@ -13,7 +13,7 @@ const ripple = (q, v, f, p = 0) => Math.sin(q * f + p) * 0.6 + Math.sin(v * f * 
 // ---------------------------------------------------------------------------------------------------------------
 // A map is data: `cell(q, v)` gives [terrain, level] for column q and row v (v = r + q/2, so v is a half on odd columns).
 // Beaches, shallows, ramp directions and bridge arches are worked out afterwards, the same way for every map.
-//   cores   B1..B3; the red side is always the exact 180-degree rotation
+//   cores   the three blue ones, north to south; the red side is always the exact 180-degree rotation
 //   bridges either a list of cells, or {from, d}: walk from a land hex in direction d, over the first water, until the far shore
 //   lanes   routes for the west team, from home to the enemy: exit (way out of the base), legs (regroup points), head (enemy beachhead)
 //   landing the hex per core where its lane reaches the base, for gates and mines (null = none)
@@ -124,7 +124,7 @@ const MAPLE = {
   landing: [null, null, null], chokes: [[-9, -10], [-9, 0], [-8, 10]],
 };
 
-export const LAYOUTS = { temperate_island_3v3: TWIN, arctic_volcanic_split: TWIN, red_mesa_canyon: CANYON, coral_ring: CORAL, maple_river: MAPLE, ...STORY_MAPS };
+export const LAYOUTS = { temperate_island_3v3: TWIN, arctic_volcanic_split: TWIN, red_mesa_canyon: CANYON, coral_ring: CORAL, maple_river: MAPLE };
 
 // ---- Enlarging a layout ----
 // Coasts, hills, forests and bush are stretched. Things that must keep their shape are placed one by one afterwards:
@@ -168,7 +168,7 @@ function enlarge(D, g) {
 const ARCH = { 1: [1.2], 2: [1.7, 1.7], 3: [1.7, 2.9, 1.7], 4: [1.7, 3.5, 3.5, 1.7], 5: [1.7, 3.4, 3.8, 3.4, 1.7], 6: [1.7, 3.4, 3.9, 3.9, 3.4, 1.7] };
 
 export function generateMap(palette = 'temperate_island_3v3', scale = MAP_SCALE) {
-  const D = LAYOUTS[palette] || TWIN, story = !!D.radius, look = D.look || palette, g = new HexGrid(D.radius || Math.round(22 * scale)), n = g.n, K = story ? 1 : g.radius / 22, cellAt = ([q, v]) => (K === 1 ? g.at(q, Math.round(v - q / 2)) : g.atWorld(q * 9 * K, v * HEX_STEP * K)), big = K === 1 ? null : enlarge(D, g);
+  const D = LAYOUTS[palette] || STORY_MAPS[palette] || TWIN, story = !!D.radius, look = D.look || palette, g = new HexGrid(D.radius || Math.round(22 * scale)), n = g.n, K = story ? 1 : g.radius / 22, cellAt = ([q, v]) => (K === 1 ? g.at(q, Math.round(v - q / 2)) : g.atWorld(q * 9 * K, v * HEX_STEP * K)), big = K === 1 ? null : enlarge(D, g);
   const terrain = big ? big.terrain : new Uint8Array(n), level = big ? big.level : new Float32Array(n), surf = new Float32Array(n), axis = new Int8Array(n).fill(-1);
   const pass = new Uint8Array(n), hash = new Float32Array(n);
   const v = (i) => g.r[i] + g.q[i] / 2;
@@ -213,10 +213,10 @@ export function generateMap(palette = 'temperate_island_3v3', scale = MAP_SCALE)
     cells.forEach((c, j) => { axis[c] = dir; const L = cells.length; surf[c] = ARCH[L]?.[j] ?? Math.min(3.9, 1.7 + Math.min(j, L - 1 - j) * 1.5); level[c] = 0; });
   }
   for (let i = 0; i < n; i++) pass[i] = PASS[terrain[i]];
-  // Spawns: B1..B3 north to south on the west side; R1..R3 are the exact 180-degree rotation.
+  // Spawns: blue north to south on the west side; red is the exact 180-degree rotation.
   // Story maps name the slots that exist; the others get an empty corner of the board.
   const blue = big ? big.cores : story ? [] : D.cores.map(cellAt);
-  const cores = story ? [0, 1, 2, 3, 4, 5].map((s) => (D.cores[s] ? cellAt(D.cores[s]) : 0)) : [...blue, ...blue.map((c) => g.at(-g.q[c], -g.r[c]))];
+  const cores = story ? [0, 1, 2, 3, 4, 5, 6, 7].map((s) => (D.cores[s] ? cellAt(D.cores[s]) : 0)) : [...blue, ...blue.map((c) => g.at(-g.q[c], -g.r[c]))];
   const farms = cores.map((c) => {
     const adj = []; for (let d = 0; d < 6; d++) { const j = g.nb[c * 6 + d]; if (j >= 0 && terrain[j] === T.FARM) adj.push(j); }
     return adj;
@@ -226,7 +226,7 @@ export function generateMap(palette = 'temperate_island_3v3', scale = MAP_SCALE)
   const P = PALETTES[look], E = P.east ? { ...P, ...P.east } : P; map.pal = P; map.palAt = (i) => (g.q[i] > 0 ? E : P);
   // Routes for the bots, per team. Waypoints settle on the nearest open ground; red uses the rotated copy.
   const open = (c) => c >= 0 && (pass[c] & 1) && terrain[c] !== T.BRIDGE, settle = (p) => { const c = cellAt(p); if (c < 0 || open(c)) return c; for (const j of g.disc(c, 4)) if (open(j) && level[j] !== 0.5) return j; return c; }, spin = (c) => (c < 0 ? -1 : g.at(-g.q[c], -g.r[c]));
-  if (story) { map.landStep = (i, d) => landStep(map, i, d); const [a, b] = D.front.map((p) => cellAt(p)), road = walkRoad(map, a, b), pick = (t) => { const c = road[Math.round(t * (road.length - 1))]; return open(c) ? c : [...g.disc(c, 4)].find(open) ?? c; }, L = Math.max(1, road.length - 1), near = Math.min(0.3, 6 / L), one = { exit: pick(near), legs: [near, 0.4, 0.6, 1 - near].map(pick), head: pick(1 - near) }; map.lanes = [[one], [{ exit: one.head, legs: [...one.legs].reverse(), head: one.exit }]]; map.landing = map.chokes = [-1, -1, -1, -1, -1, -1]; map.landings = [[], [], [], [], [], []]; map.baseQ = 5; map.scale = 1; map.at = cellAt; }
+  if (story) { map.landStep = (i, d) => landStep(map, i, d); const lane = (F) => { const [a, b] = F.map((p) => cellAt(p)), road = walkRoad(map, a, b), pick = (t) => { const c = road[Math.round(t * (road.length - 1))]; return open(c) ? c : [...g.disc(c, 4)].find(open) ?? c; }, L = Math.max(1, road.length - 1), near = Math.min(0.3, 6 / L); return { exit: pick(near), legs: [near, 0.4, 0.6, 1 - near].map(pick), head: pick(1 - near) }; }, L = (D.lanes || [D.front]).map(lane); map.lanes = [L, L.map((l) => ({ exit: l.head, legs: [...l.legs].reverse(), head: l.exit }))]; map.landing = map.chokes = cores.map(() => -1); map.landings = cores.map(() => []); map.baseQ = D.baseQ ?? 5; map.scale = Math.max(1, D.radius / 22); map.at = cellAt; }
   else {
   const west = D.lanes.map((l) => ({ exit: settle(l.exit), legs: l.legs.map(settle), head: settle(l.head) })); map.lanes = [west, west.map((l) => ({ exit: spin(l.exit), legs: l.legs.map(spin), head: spin(l.head) }))];
   const land = D.landing.map((p) => (p ? cellAt(p) : -1)), choke = (D.chokes || D.landing).map((p) => (p ? settle(p) : -1)); map.landing = [...land, ...land.map(spin)]; map.chokes = [...choke, ...choke.map(spin)]; map.baseQ = (D.baseQ ?? 9.5) * K; map.scale = K;

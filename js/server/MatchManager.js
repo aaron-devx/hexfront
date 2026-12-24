@@ -1,5 +1,5 @@
 // The authoritative match: fixed 20 Hz tick, commands in, events + snapshots out. No rendering code in here.
-import { CFG, SLOTS, T } from '../shared/GameConfig.js';
+import { CFG, SLOTS, STORY_SLOTS, T } from '../shared/GameConfig.js';
 import { HEX_STEP } from '../shared/HexMath.js';
 import { UNITS } from '../shared/UnitsRegistry.js';
 import { STRUCTURES } from '../shared/StructuresRegistry.js';
@@ -19,7 +19,7 @@ UNITS.builder.isBuilder = UNITS.builder_boat.isBuilder = true;
 STRUCTURES.anti_tank_mine.mine = STRUCTURES.naval_mine.mine = true;
 STRUCTURES.wall.edge = STRUCTURES.gate.edge = true; // built on one side of a hex, so the hex itself stays free
 STRUCTURES.anti_tank_mine.placement_rule = 'walkable_ground_including_bushes_and_bridges';
-const UNIT_NAMES = { builder: 'Builder', scout: 'Scout', medic: 'Medic', gunner: 'Gunner', sniper: 'Sniper', rocketeer: 'Rocketeer', shotgunner: 'Shotgunner', humvee: 'Humvee', light_tank: 'Light Tank', heavy_tank: 'Heavy Tank', missile_truck: 'Missile Truck', builder_boat: 'Builder Boat', speedboat: 'Speedboat', barge: 'Barge', destroyer: 'Destroyer', submarine: 'Submarine', light_helicopter: 'Light Helicopter' };
+const UNIT_NAMES = { builder: 'Builder', scout: 'Scout', medic: 'Medic', gunner: 'Gunner', sniper: 'Sniper', rocketeer: 'Rocketeer', shotgunner: 'Shotgunner', humvee: 'Humvee', light_tank: 'Light Tank', heavy_tank: 'Heavy Tank', missile_truck: 'Missile Truck', builder_boat: 'Builder Boat', speedboat: 'Speedboat', barge: 'Barge', destroyer: 'Destroyer', submarine: 'Submarine', light_helicopter: 'Light Helicopter', motorcycle: 'Motorcycle', flamethrower: 'Flamethrower', mortar: 'Mortar Team', aa_truck: 'Anti-Air Truck', missile_cruiser: 'Missile Cruiser', bomber: 'Bomber' };
 for (const u of Object.values(UNITS)) u.name = UNIT_NAMES[u.id];
 export const RADIUS = { infantry: 0.95, land_vehicle: 2.3, naval: 3.4, air: 3.6 }; // vehicle radii kept tight so bridges and barge landings never jam
 const TURN = { infantry: 12, land_vehicle: 4.5, naval: 2.4, air: 4 };
@@ -34,9 +34,9 @@ export class Match {
     this._los = new Map();
     this.path = new PathfindingService(this); this.fog = new FogOfWarServer(this, this.opts.fog !== false);
     this.eco = new EconomySystem(this); this.build = new BuildAndRepairSystem(this); this.combat = new CombatAndProjectileSystem(this); this.trans = new TransportSystem(this);
-    this.players = SLOTS.map((s, idx) => {
+    this.players = (this.story ? STORY_SLOTS : SLOTS).map((s, idx) => {
       const human = !!s.human && !o.soak, diff = this.story?.bot(idx) || o.difficulties?.[idx] || o.difficulty || 'Normal', foe = s.team === 1 && !o.soak ? TIERS[diff] : null, prof = profileFor(diff, foe);
-      return { idx, slot: s.slot, team: s.team, color: s.color, human, role: o.roles?.[idx] || (s.role === 'human' ? 'skirmish_harass' : s.role), diff: human ? null : diff,
+      return { idx, slot: s.slot, full: s.full, team: s.team, color: s.color, human, role: o.roles?.[idx] || (s.role === 'human' ? 'skirmish_harass' : s.role), diff: human ? null : diff,
         coins: human ? TIERS[o.difficulty || 'Normal'].coins : CFG.startingCoins, dmg: foe ? foe.dmg : 1, alive: true, structs: [], units: [], pop: 0, popCap: CFG.pop.core, combatAt: -99, focus: 0,
         incomeMult: human ? 1 : prof.economy_income_multiplier, buildMult: human ? 1 : prof.build_speed_multiplier,
         stats: { earned: 0, spent: 0, kills: 0, lost: 0, razed: 0, razedOwn: 0, built: 0, damage: 0, bounty: 0, coresKilled: 0 }, core: null };
@@ -44,7 +44,7 @@ export class Match {
     this.board = [new Blackboard(this, 0), new Blackboard(this, 1)];
     const st = this.story; for (const p of this.players) {
       const c = this.map.cores[p.idx]; if (st && !this.map.core(p.idx)) { p.absent = !st.has(p.idx); p.alive = !p.absent; p.coreless = true; p.dmg = st.D.dmg; p.core = { ...this.base(p.idx, 's', 'core', STRUCTURES.core, c), dead: true, hp: 0 }; continue; } // nobody there, or a camp without a Core
-      if (st) { if (p.human) p.coins = st.L.coins; else if (p.team) p.dmg = st.D.dmg; }
+      if (st) { if (p.human) p.coins = st.L.coins; else if (p.team) { p.dmg = st.D.dmg * (st.L.hit || 1); p.incomeMult *= st.L.rich || 1; } }
       p.core = this.addStructure(p.idx, 'core', c, true); p.core.rally = -1; if (p.team === 1 && !this.opts.soak) { p.core.maxHp = Math.round(p.core.maxHp * TIERS[p.diff].core); p.core.hp = p.core.maxHp; }
       if (st && p.team === 1 && st.L.core) { p.core.maxHp = Math.round(STRUCTURES.core.hp * st.L.core); p.core.hp = p.core.maxHp; } if (st && !p.human && !st.L.bots) continue;
       this.addStructure(p.idx, 'farm', this.map.farms[p.idx][0], true);
@@ -124,7 +124,7 @@ export class Match {
     this.gc = true;
   }
   // Story missions hand out buildings and units one by one; bots and Creative matches have everything
-  can(p, type) { return !this.story || p.idx !== 0 || this.story.allow.has(type); }
+  can(p, type) { return !this.story || (p.idx === 0 ? this.story.allow.has(type) : !this.story.later.has(type)); }
   eliminate(p, by) {
     p.alive = false; p.elimAt = this.time; if (by != null) this.players[by].stats.coresKilled++;
     this.emit({ t: 'elim', owner: p.idx, by, x: p.core.x, y: p.core.y, z: p.core.z, hex: p.core.hex });
@@ -332,7 +332,7 @@ export class Match {
       case 'work': { const s = this.byId.get(c.target); let n = 0; for (const u of units) if (u.def.isBuilder && s && this.build.canWork(u, s) && (s.owner === pi || (this.opts.allyRepair && s.team === p.team)) && this.build.needsWork(s)) { this.build.assign(u, s); n++; } return n ? null : 'Nothing for builders to do there'; }
       case 'embark': { const t = own(c.target); let n = 0; if (t) for (const u of units) if (this.trans.canCarry(t, u) && n < t.def.transport.capacity - t.cargo.length) { this.order(u, { t: 'embark', id: t.id }); n++; } return n ? null : 'No room on board'; }
       case 'unload': { let err = 'Nothing on board'; for (const t of units) if (t.cargo?.length) { if (c.hex == null || this.map.grid.dist(t.hex, c.hex) <= 1) err = this.trans.unload(t, c.hex ?? t.hex); else { this.order(t, { t: 'unload', hex: c.hex }); err = null; } } return err; }
-      case 'pad': { const s = this.byId.get(c.target); for (const u of units) if (u.type === 'light_helicopter' && s?.type === 'helipad' && s.team === p.team) this.order(u, { t: 'pad', id: s.id }); return null; }
+      case 'pad': { const s = this.byId.get(c.target); for (const u of units) if (u.domain === 'air' && s?.type === 'helipad' && s.team === p.team) this.order(u, { t: 'pad', id: s.id }); return null; }
       case 'stop': units.forEach((u) => { this.clearOrder(u); this.halt(u); u.guard = u.hex; u.holdUntil = this.time + 6; }); return null;
       case 'build': return this.build.place(p, c.btype, c.hex, c.side);
       case 'queue': { const s = this.byId.get(c.sid); let err = null, n = 0; for (let i = 0; i < (c.n || 1); i++) { err = this.eco.enqueue(p, s, c.utype); if (err) break; n++; } return n ? null : err; }

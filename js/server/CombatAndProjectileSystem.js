@@ -1,11 +1,14 @@
 // Weapons, projectiles, splash with wall shielding, mines, missile defence, SAM lock-on, burning.
 import { CFG, T } from '../shared/GameConfig.js';
 import { armorMult } from '../shared/ArmorMatrix.js';
+import { beamHeat } from '../shared/Balance.js';
 import { HEX_STEP } from '../shared/HexMath.js';
 
-const SPEED = { tank_cannon: 95, turret_cannon: 105, naval_cannon: 85, rocket_at_aa: 62, siege_missile: 34, aa_flak_or_sam: 74, heli_missile: 52, torpedo: 22 };
-const ARC = { tank_cannon: 0.04, turret_cannon: 0.03, naval_cannon: 0.1, rocket_at_aa: 0.03, siege_missile: 0.42, torpedo: 0, aa_flak_or_sam: 0.05, heli_missile: 0.02 };
-const INSTANT = { small_arms_rifle: 1, shotgun_cone: 1, sniper_high_caliber: 1, hmg_humvee: 1, destroyer_flak: 1, gatling: 1, core_beam: 1 };
+const SPEED = { tank_cannon: 95, turret_cannon: 105, naval_cannon: 85, rocket_at_aa: 62, siege_missile: 34, aa_flak_or_sam: 74, heli_missile: 52, torpedo: 22, mortar_shell: 30, howitzer: 46, bomb: 14 };
+const ARC = { tank_cannon: 0.04, turret_cannon: 0.03, naval_cannon: 0.1, rocket_at_aa: 0.03, siege_missile: 0.42, torpedo: 0, aa_flak_or_sam: 0.05, heli_missile: 0.02, mortar_shell: 0.38, howitzer: 0.34, bomb: 0 };
+const INSTANT = { small_arms_rifle: 1, shotgun_cone: 1, sniper_high_caliber: 1, hmg_humvee: 1, destroyer_flak: 1, gatling: 1, core_beam: 1, flame: 1 };
+const LOB = { siege_missile: 1, torpedo: 1, mortar_shell: 1, howitzer: 1 }; // fly over, or under, whatever stands in between
+const CONE = { shotgun_cone: 1, flame: 1 };
 const PICKY = { turret_cannon: 2.4, gatling: 2.4 }; // turrets look for the kind of target they are built for before taking the closest
 
 export class CombatAndProjectileSystem {
@@ -15,7 +18,7 @@ export class CombatAndProjectileSystem {
   valid(a, e) { return e && !e.dead && !e.inside && e.team !== a.team && e.vis[a.team]; }
   inReach(a, w, e) {
     const { sim } = this, wd = sim.reachTo(a.hex, e); if (wd > w.range_hex) return false; if (e.hex2 >= 0 && wd <= 1) return true;
-    if (w.projectile_class === 'siege_missile' || w.projectile_class === 'torpedo') return true;
+    if (LOB[w.projectile_class]) return true;
     return sim.losClear(a.hex, e.hex, a.domain === 'air' || e.domain === 'air', a.type === 'core');
   }
   score(a, w, e) {
@@ -56,7 +59,7 @@ export class CombatAndProjectileSystem {
         if (a.landed) t = null;
         a.tgt[k] = t ? t.id : 0; if (!t) { a.lock = 0; continue; }
         if (!a.engaged) a.engaged = t.id;
-        if (w.projectile_class === 'siege_missile' && a.moving) continue;          // artillery deploys before firing
+        if ((w.projectile_class === 'siege_missile' || w.projectile_class === 'mortar_shell') && a.moving && a.domain !== 'naval') continue;          // artillery deploys before firing
         if (w.lock_on_warning_sec) { this.samLogic(a, w, k, t, dt); continue; }
         if (w.continuous) { this.burnBeam(a, w, t, dt); continue; }
         if (a.cd[k] <= 0) { a.cd[k] = w.reload_sec; this.fire(a, w, k, t); }
@@ -66,11 +69,11 @@ export class CombatAndProjectileSystem {
     }
     this.moveShots(dt); this.runFuses(); this.mines(); this.missileDefense(dt); this.burn(dt);
   }
-  // The Core's laser: always on while something is in reach, w.damage per second in small steps
+  // The Core's laser: always on while something is in reach. It hits harder the longer it stays on one target (BEAM_HEAT) and starts over on the next
   burnBeam(a, w, t, dt) {
     const { sim } = this; if (a.beamId !== t.id || sim.time - (a.beamT ?? -9) > 0.2) { a.beamId = t.id; a.beamFrom = sim.time; a.beamAcc = 0; a.beamHit = sim.time; }
     a.beamT = sim.time; a.lastFire = sim.time; sim.players[a.owner].combatAt = sim.time; a.beamAcc += dt; if (a.beamAcc < 0.099) return;
-    const show = sim.time - a.beamHit >= 0.5; if (show) a.beamHit = sim.time; this.damage(t, w.damage * a.beamAcc, w.projectile_class, a, show ? w.damage * 0.5 : 0); a.beamAcc = 0;
+    const show = sim.time - a.beamHit >= 0.5; if (show) a.beamHit = sim.time; const dps = beamHeat(t.armor, sim.time - a.beamFrom); this.damage(t, dps * a.beamAcc, w.projectile_class, a, show ? dps * 0.5 : 0); a.beamAcc = 0;
   }
   samLogic(a, w, k, t, dt) {
     const { sim } = this;
@@ -84,7 +87,7 @@ export class CombatAndProjectileSystem {
     const p = sim.players[a.owner]; p.combatAt = sim.time;
     if (INSTANT[pc]) {
       sim.emit({ t: 'shot', pc, id: a.id, k, target: t.id, x: a.x, y: a.y, z: a.z, hex: a.hex, thex: t.hex, tx: t.x, ty: t.y, tz: t.z });
-      if (pc === 'shotgun_cone') {
+      if (CONE[pc]) {
         const dir = Math.atan2(t.x - a.x, t.z - a.z), half = (w.cone_angle_deg || 55) * Math.PI / 360, R = w.range_hex * HEX_STEP + 3;
         for (const e of sim.foes[a.team]) {
           if (e.dead || e.inside || !this.canHit(w, e) || (e.def.edge && e !== t)) continue; const dx = e.x - a.x, dz = e.z - a.z, d = Math.hypot(dx, dz);
@@ -96,7 +99,7 @@ export class CombatAndProjectileSystem {
     }
     const d = Math.hypot(t.x - a.x, t.z - a.z), air = t.domain === 'air';
     const s = { id: this.nextShot++, pc, team: a.team, owner: a.owner, src: a.id, x0: a.x, z0: a.z, y0: a.y + (a.kind === 's' ? 4 : a.domain === 'air' ? -0.6 : a.domain === 'infantry' ? 1.7 : 2.2), tgt: t.id,
-      tx: t.x, tz: t.z, ty: t.y + (air ? 0.4 : 1.2), thex: t.hex, p: 0, dur: Math.max(0.12, d / SPEED[pc]), arc: ARC[pc] * d, dmg: w.damage, blast: (w.blast_radius_hex || 0) * HEX_STEP,
+      tx: t.x, tz: t.z, ty: t.y + (air ? 0.4 : 1.2), thex: t.hex, p: 0, dur: Math.max(pc === 'bomb' ? 0.6 : 0.12, d / SPEED[pc]), arc: ARC[pc] * d, dmg: w.damage, blast: (w.blast_radius_hex || 0) * HEX_STEP,
       homing: air || pc === 'heli_missile' || pc === 'rocket_at_aa' || pc === 'torpedo' || pc === 'siege_missile', x: a.x, y: a.y, z: a.z, dead: false, slot: k, inter: !!w.interceptable_by_missile_defense, born: sim.time };
     if (pc === 'torpedo') { s.y0 = -1.7; s.ty = -1.7; }
     s.y = s.y0; this.shots.push(s); t.pending = (t.pending || 0) + w.damage * armorMult(pc, t.armor);
@@ -146,7 +149,7 @@ export class CombatAndProjectileSystem {
   }
   damage(e, base, pc, src, report = base) { // report: what to show for this hit; a beam only reports twice a second
     const { sim } = this; if (e.dead || e.team === src.team) return 0; // friendly fire is off
-    const amt = base * armorMult(pc, e.armor) * sim.players[src.owner].dmg; if (amt <= 0) return 0;
+    const amt = base * armorMult(pc, e.armor) * sim.players[src.owner].dmg * (e.kind === 's' && sim.story ? sim.story.wear : 1); if (amt <= 0) return 0;
     e.hp -= amt; e.lastHit = sim.time; e.lastHitBy = src.id; e.lastHitOwner = src.owner; e.lastHitHex = sim.byId.get(src.id)?.hex ?? -1;
     sim.players[e.owner].combatAt = sim.time; sim.players[src.owner].stats.damage += Math.min(amt, Math.max(0, e.hp + amt));
     if (report) sim.emit({ t: 'dmg', id: e.id, amt: amt * report / base, hex: e.hex, x: e.x, y: e.y, z: e.z });
