@@ -1,7 +1,8 @@
-// Forty medals. tier: 1 bronze, 2 silver, 3 gold. got(x) answers from the saved counters (x.n), the types ever built (x.seen), the story and the running match (x.now).
+// Fifty-two medals. tier: 1 bronze, 2 silver, 3 gold. got(x) answers from the saved counters (x.n), the types ever built (x.seen), the story and the running match (x.now).
 import { STRUCTURE_LIST } from './StructuresRegistry.js';
 import { UNITS } from './UnitsRegistry.js';
 import { MAPS } from './GameConfig.js';
+import { LEVELS } from './Campaign.js';
 const m = (id, tier, name, desc, icon, got) => ({ id, tier, name, desc, icon, got }), n = (k, v) => (x) => (x.n[k] || 0) >= v, story = (id) => (x) => x.won(id);
 export const MEDALS = [
   m('student', 1, 'Good Listener', 'Finish the first lesson', 'people', () => false),
@@ -15,11 +16,21 @@ export const MEDALS = [
   m('m_straits', 2, 'Sea Legs', 'Win Coral Straits', 'naval', story('coral_straits')),
   m('m_storm', 2, 'Storm Chaser', 'Win Storm Bay', 'air', story('storm_bay')),
   m('m_crown', 3, 'The Way Home', 'Win The Red Crown', 'core', story('red_crown')),
-  m('flawless', 1, 'Flawless', 'Hold all three stars of one mission', 'check', (x) => x.stars >= 3 && ['landfall', 'narrow_pass', 'harvest_hills', 'whisper_woods', 'frostfire', 'mesa_run', 'cinder_keep', 'coral_straits', 'storm_bay', 'red_crown'].some((id) => x.starsOf(id) === 3)),
-  m('stars15', 2, 'Bright Sky', 'Collect 15 stars', 'check', (x) => x.stars >= 15),
-  m('stars30', 3, 'Every Star', 'Collect all 30 stars of Chapter 1', 'check', (x) => x.stars >= 30),
-  m('hard1', 2, 'The Hard Way', 'Win a mission on Hard', 'attack', (x) => x.hard >= 1),
-  m('hard10', 3, 'Iron Will', 'Win every mission of Chapter 1 on Hard', 'attack', (x) => x.hard >= 10),
+  m('m_c2', 1, 'Two Flags', 'Finish Chapter 2 with Mara', 'land_vehicle', story('kolts_yard')),
+  m('m_c3', 1, 'End of the Line', 'Finish Chapter 3', 'structure', story('end_of_line')),
+  m('m_c4', 2, 'Winter\u2019s End', 'Finish Chapter 4 with Otto', 'defend', story('frost_gate')),
+  m('m_c5', 2, 'Salt in the Beard', 'Finish Chapter 5', 'naval', story('admirals_rock')),
+  m('m_c6', 2, 'Open Sky', 'Finish Chapter 6', 'air', story('last_wing')),
+  m('m_c7', 3, 'Four Banners', 'Finish Chapter 7 with Ines', 'people', story('gates_of_crown')),
+  m('m_c8', 3, 'The Nightmare Ends', 'Win the last mission of Chapter 8', 'core', story('nightmare_crown')),
+  m('flawless', 1, 'Flawless', 'Hold all three stars of one mission', 'check', (x) => LEVELS.some((L) => x.starsOf(L.id) === 3)),
+  m('stars15', 2, 'Bright Sky', 'Collect 15 stars', 'check', (x) => x.stars() >= 15),
+  m('stars30', 3, 'Every Star', 'Collect all 30 stars of Chapter 1', 'check', (x) => x.stars(1) >= 30),
+  m('stars120', 2, 'Star Chart', 'Collect 120 stars', 'check', (x) => x.stars() >= 120),
+  m('stars240', 3, 'The Whole Sky', 'Collect all 240 stars of the story', 'check', (x) => x.stars() >= 240),
+  m('hard1', 2, 'The Hard Way', 'Win a mission on Hard', 'attack', (x) => x.hard() >= 1),
+  m('hard10', 3, 'Iron Will', 'Win every mission of Chapter 1 on Hard', 'attack', (x) => x.hard(1) >= 10),
+  m('hard8', 3, 'Beyond Nightmare', 'Win a mission of Chapter 8 on Hard', 'burst', (x) => x.hard(8) >= 1),
   m('kills1', 1, 'First Blow', 'Defeat 10 enemy units', 'attack', n('kills', 10)),
   m('kills100', 1, 'Veteran', 'Defeat 100 enemy units', 'attack', n('kills', 100)),
   m('kills1000', 2, 'Warlord', 'Defeat 1,000 enemy units', 'attack', n('kills', 1000)),
@@ -39,6 +50,8 @@ export const MEDALS = [
   m('walls', 1, 'Mason', 'Raise 50 walls and gates', 'structure', n('walls', 50)),
   m('ships', 2, 'Admiral', 'Launch 30 ships', 'naval', n('ships', 30)),
   m('helis', 2, 'Sky Captain', 'Launch 10 helicopters', 'air', n('helis', 10)),
+  m('eight', 1, 'Eight Commanders', 'Win a mission of four against four', 'people', (x) => x.now.win && LEVELS.some((L) => L.id === x.now.story && L.team?.[0] === 4 && L.team[1] === 4)),
+  m('road20', 1, 'Long Road', 'Win 20 missions of the story', 'expand', (x) => LEVELS.filter((L) => x.won(L.id)).length >= 20),
   m('c_normal', 1, 'Commander', 'Win a Creative match on Normal or higher', 'check', (x) => ['Normal', 'Hard', 'Brutal', 'Nightmare'].some((d) => x.n['w_' + d])),
   m('c_hard', 2, 'General', 'Win a Creative match on Hard or higher', 'check', (x) => ['Hard', 'Brutal', 'Nightmare'].some((d) => x.n['w_' + d])),
   m('c_nightmare', 3, 'Wide Awake', 'Win a Creative match on Nightmare', 'check', (x) => !!x.n.w_Nightmare),

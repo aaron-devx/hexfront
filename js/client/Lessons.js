@@ -2,7 +2,7 @@
 // Every task looks at the game itself to decide what comes next, so a detour (a closed menu, the wrong tab) just moves the light back.
 //   say(text, at)      the player reads and taps on                look(text, done)  the player tries a camera move, nothing is dark
 //   wait(text, done)   the battle runs until done(game) is true    build / train / tap: guided steps, see below
-import { LEARN } from '../shared/Campaign.js';
+import { LEARN, LEVELS } from '../shared/Campaign.js';
 import { STRUCTURES } from '../shared/StructuresRegistry.js';
 import { UNITS } from '../shared/UnitsRegistry.js';
 import { P, save } from './Progress.js';
@@ -45,7 +45,7 @@ function spot(g, type, near) { // the best free place for it: near the wished he
 // ---- the lessons, by mission. when: earliest moment. A lesson whose subject is already on the field is skipped. ----
 const can = (id, extra = 0) => (g) => me(g).coins >= (STRUCTURES[id] || UNITS[id]).cost + extra, both = (...f) => (g) => f.every((x) => x(g)), has = (id) => (g) => ready(g, id) > 0, after = (s) => (g) => g.sim.time > s, none = (id) => (g) => count(g, id) > 0 || units(g, id) > 0;
 const up = (g) => me(g).structs.find((s) => s.type === 'farm' && s.done && !s.upgrade), home = (g) => ({ e: me(g).core });
-const COURSE = {
+export const COURSE = {
   landfall: [
     { id: 'welcome', steps: () => [say('Commander! I am Ilaya, your guide. Whenever I show you something, the battle stops. Take all the time you need.'),
       look(view.touch ? 'Drag with one finger to look around.' : 'Move the view with W, A, S and D.', (g, st) => Math.hypot(g.cam.g.x - st.x, g.cam.g.z - st.z) > 14), look(view.touch ? 'Pinch with two fingers to zoom in or out.' : 'Turn the mouse wheel to zoom.', (g, st) => Math.abs(g.cam.gd / st.d - 1) > 0.09),
@@ -120,9 +120,22 @@ const COURSE = {
     { id: 'heli', when: both(has('helipad'), can('light_helicopter')), skip: none('light_helicopter'), steps: () => [train('light_helicopter', 1, 'helipad', 'Ready for take-off.'), say('Damaged helicopters land on the Helipad for repairs. Select one and pick the pad.')] },
   ],
   red_crown: [
-    { id: 'ally', steps: () => [say('You are not alone. Your ally B2 holds the north. The two red commanders think for themselves, so expect tricks.'), press(['#allyBtn', '#team [data-p="attack"]'], `${TAP()} here to give your ally orders.`, (g) => !view.phone || g.hud.el.classList.contains('allies')), say('Attack, Defend and Repair. Choose one, then a place on the map.', () => el('#team')), say('Everything we have is yours now. Good luck, Commander. Let us go home.')] },
+    { id: 'alone', steps: () => [say('This is General Raske. He builds, trains and scouts like you do, so expect tricks.'), say('He has only one Core, and so have you. Everything we own is yours now. Good luck, Commander. Let us go home.')] },
+  ],
+  raiders_ford: [
+    { id: 'ally', steps: () => [say('You are not alone anymore. Captain Mara Voss builds and fights on your side.'), press(['#allyBtn', '#team [data-p="attack"]'], `${TAP()} here to ask your friends for something.`, (g) => !view.phone || g.hud.el.classList.contains('allies')), say('Attack, Defend and Repair. Choose one, then a place on the map.', () => el('#team'))] },
   ],
 };
+// Chapters 2 to 8: a short lesson for each new thing, as soon as it can be had. [how it is introduced, what to do with it]
+const NEW = {
+  motorcycle: ['We have Motorcycles now. Nothing on land is faster.', 'Send it around the front. Their Builders and Farms are what it is good at.'], watchtower: ['A Watchtower sees far, and the sniper on top never sleeps.', 'Good at a crossing, or beside a gold mine far from home.'],
+  flamethrower: ['The colonel sent us fuel. That makes Flamethrowers.', 'They must get close, so let tanks or a Humvee go first.'], mortar: ['A Mortar Team shoots over walls and rocks.', 'It outranges a Core. Keep it behind your soldiers, and stand still to fire.'],
+  forward_base: ['A Forward Base trains and heals soldiers wherever you put it.', 'Place one near the front, and your next attack starts there.'], aa_truck: ['The Anti-Air Truck drives with the army and shoots at everything that flies.', 'It can do nothing against the ground, so never send it alone.'],
+  missile_cruiser: ['The Missile Cruiser fires over the horizon, eight hexes far.', 'Destroyers should sail beside it. It has no answer to other ships.'], bomber: ['The Bomber drops its load on whatever it flies over.', 'Look for their Air Defense first. Then nothing stops it.'], artillery: ['Artillery reaches nine hexes, further than any other gun we have.', 'It is slow and easy to destroy. Put a turret beside it.'],
+};
+for (const L of LEVELS) if (L.team) for (const id of L.gives) {
+  const [hello, tip] = NEW[id], from = UNITS[id]?.producer; (COURSE[L.id] ||= []).push({ id: 'new_' + id, when: from ? both(has(from), can(id)) : both(after(20), can(id)), skip: none(id), steps: () => [from ? train(id, 1, from, hello) : build(id, hello), say(tip)] });
+}
 // The guide herself, drawn like the other portraits
 const FACE = portrait('human', 0);
 
