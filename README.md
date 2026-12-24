@@ -64,21 +64,32 @@
 
 ## Story
 
-Chapter 1, **The Way Home**, is ten missions on ten maps of their own. It starts with a Farm and four Gunners and ends with a full war on land, at sea and in the air.
+Eight chapters with ten missions each, every one on its own map. Chapter 1 is you alone against one enemy. After that you fight in teams.
+
+| Chapter | Teams | New |
+|---------|-------|-----|
+| 1. The Way Home | 1 against 1 | The whole basic army, one piece at a time |
+| 2. Two Flags | 2 against 2 | Captain Mara Voss joins. Motorcycle, Watchtower, Flamethrower |
+| 3. Iron Roads | 2 against 2 or 3 | Mortar Team, Forward Base |
+| 4. The Long Winter | 3 against 3 | Colonel Otto Brandt joins. Anti-Air Truck |
+| 5. Salt and Smoke | 3 against 3, at sea | Missile Cruiser |
+| 6. Fire from Above | 3 against 3, then 4 against 4 | Bomber |
+| 7. Four Banners | 4 against 4 | Commodore Ines Calder joins. Artillery |
+| 8. The Nightmare Crown | 4 against 4 | The hardest enemies in the game |
 
 | | |
 |--|--|
 | **Learn by doing** | A lesson stops the battle, dims the screen and points at the one thing to tap. Each new unit and building gets one. Lessons can be switched off |
 | **Three stars** | Win, keep your Core above 60%, and one goal that changes with the mission |
 | **Three difficulties** | Easy, Normal, Hard, chosen for each mission |
-| **40 medals** | Earned in the story and in Creative, kept on the device |
+| **52 medals** | Earned in the story and in Creative, kept on the device |
 
 **Creative** is the free match: three against three, five maps, your own rules.
 
 ## How a match works
 
-1. You are **B1**. Two allied commanders play with you against three red ones.
-2. Your **Core** pays coins and trains builders. Farms, oil and gold pay more, but they need the right hex.
+1. You lead the blue side with two allied commanders, Mara and Otto, against three red ones: Raske, Kolt and Sorn.
+2. Your **Core** pays coins and trains builders. Its laser gets hotter the longer it stays on one target, and starts cold on the next one. Farms, oil and gold pay more, but they need the right hex.
 3. Population is limited. **Houses** raise the limit.
 4. Red comes at you down the lanes. Turrets, walls and gates buy time.
 5. **Destroy all three red Cores** before they destroy yours. If only your own falls, you go on with your allies' units.
@@ -100,16 +111,17 @@ Chapter 1, **The Way Home**, is ten missions on ten maps of their own. It starts
 | Made in | Units |
 |---------|-------|
 | Core | Builder |
-| Training Camp | Scout, Medic, Gunner, Shotgunner, Sniper, Rocketeer |
-| Vehicle Factory | Humvee, Light Tank, Heavy Tank, Missile Truck |
-| Harbor | Builder Boat, Speedboat, Barge, Destroyer, Submarine |
-| Helipad | Light Helicopter |
+| Training Camp | Scout, Medic, Gunner, Shotgunner, Sniper, Rocketeer, Flamethrower, Mortar Team |
+| Vehicle Factory | Motorcycle, Humvee, Light Tank, Heavy Tank, Missile Truck, Anti-Air Truck |
+| Harbor | Builder Boat, Speedboat, Barge, Destroyer, Submarine, Missile Cruiser |
+| Helipad | Light Helicopter, Bomber |
+| Forward Base | Gunner, Rocketeer, Flamethrower, Mortar Team, right at the front |
 
 | Buildings | |
 |-----------|--|
 | Income | Farm, Oil Pump, Gold Mine, Oil Rig |
 | Support | House, Radar Tower, Hospital |
-| Defense | Wall, Gate, Cannon Turret, Missile Defense, Air Defense, Anti-Tank Mine, Naval Mine |
+| Defense | Wall, Gate, Watchtower, Gatling Turret, Cannon Turret, Artillery, Missile Defense, Air Defense, Anti-Tank Mine, Naval Mine |
 
 ## Features
 
@@ -158,7 +170,7 @@ More in **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
 npm ci && node tools/build.js
 
 # dist/HexFront.apk, signed with your own key
-KEY=my.jks KEY_PASS=password.txt android/build.sh 1.2
+KEY=my.jks KEY_PASS=password.txt android/build.sh 1.3
 ```
 
 Every push to `main` builds the website again and puts it online. The Android build needs no Gradle, and the app asks for no internet permission.

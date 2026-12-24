@@ -18,8 +18,8 @@ The match and the picture are two separate halves. `js/server` plays the match, 
 
 ## The story
 
-- `js/shared/Campaign.js` lists the missions: map, coins, what each one unlocks, goals, enemy bases and attacks. `js/shared/Medals.js` lists the medals.
-- `js/server/StoryMaps.js` draws the ten boards. `js/server/StoryDirector.js` puts the enemies on them, sends the attacks and checks the goals. A mission is a normal match with this director beside it, so it runs in Node too.
+- `js/shared/Campaign.js` lists the missions of Chapter 1 and puts all chapters together: map, coins, what each one unlocks, goals, enemy bases and attacks. `js/shared/TeamCampaign.js` has chapters 2 to 8, one line of settings for each mission. `js/shared/Medals.js` lists the medals.
+- `js/server/StoryMaps.js` draws the ten boards of Chapter 1. `js/server/TeamBoards.js` makes the other 70 from a kind of land and a seed, for two to four players a side, when a mission needs them. `js/server/StoryDirector.js` puts the enemies on them, sends the attacks and checks the goals. In long battles between commanders it lets all buildings wear down and the enemy's hits weaken, so no mission ends in a stand-off. A mission is a normal match with this director beside it, so it runs in Node too.
 - `js/client/Story.js` has the title page, the campaign map, the medals and the page after a mission. `js/client/Progress.js` keeps stars and medals in the browser's storage.
 - `js/client/Lessons.js` holds the lessons. Each is a list of steps such as `build`, `train` or `say`. While one is open `Game.frozen` stops the match, and only the lit spot takes a touch.
 
