@@ -1,0 +1,88 @@
+/* Sheets for fingers. .ph = phones, .touch = phones and tablets. No vw/vh and no size queries here: a phone held upright draws the game sideways, so only --vw/--vh and the classes tell the truth. */
+
+/* ---- the page itself: no zoom, no callouts, no grey tap flash ---- */
+.touch,.touch body{touch-action:manipulation;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.touch img,.touch canvas{-webkit-touch-callout:none;-webkit-user-drag:none}
+.touch .sheet button:not(.act):not(.primary):not(.danger):hover{background:var(--p2);border-color:var(--ln)}.touch .sheet .danger:hover{background:rgba(185,28,28,.85)}.touch .sheet button:active,.touch #pick button:active{filter:brightness(1.25)}
+.touch .sheet .body{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+
+/* ---- loading, before and between matches ---- */
+@media(pointer:coarse){#load>div{padding:0 24px;max-width:100%}#load p{line-height:1.4;max-width:440px;margin-left:auto;margin-right:auto}#reload{margin-top:18px}#load:has(#reload:not([hidden])) .bar{display:none}}
+.ph #load h1{font-size:60px}.ph #load>div{max-width:var(--vw)}
+.rot #load.first>div{transform:rotate(-90deg);max-width:var(--vh)} /* first load: upright, the way the phone is still being held */
+
+/* ---- controls sized for thumbs ---- */
+.touch select.native{display:none}
+.touch .pick{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;min-width:128px;padding:0 12px;border-color:var(--ln2);background:#1E293B;font-size:15px;text-align:left}.touch .pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.touch .pick .i{transform:rotate(90deg);font-size:11px;color:var(--dim)}
+.touch .row2{min-height:48px}.touch .bot{grid-template-columns:32px 1.25fr 1fr;gap:6px}.touch .bot .pick{min-width:0;padding:0 9px}
+.touch .opt{gap:0 18px}.touch .opt label{min-height:44px;line-height:1.2}.touch .opt.one,.ph.narrow .opt{grid-template-columns:1fr}.touch .opt input{width:42px;height:26px;border-radius:13px}.touch .opt input::after{width:20px;height:20px}.touch .opt input:checked::after{left:19px}
+.touch .slide{min-height:44px;touch-action:none;cursor:pointer}.touch .slide span{width:52px}.touch .slide output{width:40px;text-align:right;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
+.touch .slide input{appearance:none;-webkit-appearance:none;pointer-events:none;height:22px;margin:0;min-width:40px;background:linear-gradient(var(--gold),var(--gold)) 0 50%/calc(11px + (100% - 22px)*var(--k,0)) 6px no-repeat,linear-gradient(#3B4A63,#3B4A63) 0 50%/100% 6px no-repeat}
+.touch .slide input::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 4px rgba(4,10,24,.5)}.touch .slide input::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:0}
+.touch .keys div{min-height:34px}
+#fs{display:flex;align-items:center;justify-content:center;gap:8px}#fs .i{font-size:15px;color:var(--sky)}
+/* tablets keep the desktop setup sheet, with room for fingers */
+.touch:not(.ph) .seg button{padding:14px 4px}.touch:not(.ph) #setup .foot{justify-content:space-between}
+
+/* ---- phones: sheets fill the screen, text stays clear of the notch and the home bar ---- */
+.ph{--g:10px;--chat:0px}.ph.short,.ph.narrow{--g:8px}.ph.embed{--chat:56px}
+.ph #modal.show{padding:0}.ph #app:has(#modal.show,#guide) :is(#hud,#float){visibility:hidden}
+.ph .sheet{width:100%;height:100%;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;background:linear-gradient(90deg,rgba(13,20,36,.93),rgba(13,20,36,.84))}
+.ph .sheet .body{padding:0}.ph h2{font-size:18px;margin:12px 0 6px}
+.ph .seg{display:flex}.ph .seg button{flex:1 1 auto;min-height:44px;padding:0 5px;font-size:16px;white-space:nowrap}.ph .primary{min-height:50px;padding:0 18px;font-size:21px}.ph .plain{min-height:44px;padding:0 12px;font-size:16px}
+
+/* setup: maps left, match right */
+.ph #setup{width:100%;margin:0;display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:0 calc(var(--g) + 8px);padding:calc(var(--g) + var(--st)) calc(var(--g) + var(--sr)) calc(var(--g) + var(--sb)) calc(var(--g) + var(--sl))}
+.ph #setup .lc,.ph #setup .rc{display:flex;flex-direction:column;min-height:0;min-width:0}
+.ph #setup h1{font-size:34px;line-height:.9;margin:0 0 7px}.ph.short #setup h1{font-size:28px;margin-bottom:5px}
+.ph .pic{position:relative;flex:1;min-height:60px;border-radius:10px;overflow:hidden;border:1px solid var(--ln2)}.ph .pic canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.ph .pic .lg{position:absolute;left:6px;bottom:6px;display:flex;gap:9px;padding:3px 8px;border-radius:7px;background:rgba(8,13,25,.78);font-size:12px;line-height:1.3;color:#E2E8F0;white-space:nowrap}.ph .pic .lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;background:var(--c)}
+.ph .cap{padding:7px 1px 8px}.ph .cap h3{margin:0;font:700 20px/1 var(--disp)}.ph .cap p{margin:3px 0 0;font-size:13px;line-height:1.3;color:#CBD5E1;min-height:2.6em}.ph.short .cap{padding:5px 1px 6px}
+.ph .maps{gap:6px}.ph .maps button{min-height:44px}.ph .maps canvas{aspect-ratio:auto;height:44px}.ph .maps span{padding:3px 5px 4px;font-size:13px;line-height:1.05;min-height:2.6em}.ph.short .maps span,.ph.narrow .maps span{display:none}.ph.short .maps canvas,.ph.narrow .maps canvas{height:42px}.ph .maps .act{border-width:2px}
+.ph #setup .rc .body{flex:1;min-height:0;padding-bottom:16px;-webkit-mask-image:linear-gradient(#000 calc(100% - 16px),transparent);mask-image:linear-gradient(#000 calc(100% - 16px),transparent)}
+.ph #setup .hd{margin:0;height:30px;line-height:26px}.ph.rot.embed #setup .hd{height:50px;line-height:46px} /* the host's chat bubble sits in this corner */
+.ph .seg{gap:4px}.ph.narrow .seg button{font-size:15px}
+.ph #stats{margin-top:7px}.ph #stats div{padding:5px 7px}.ph #stats b{font-size:18px}.ph #stats span{font-size:12px;line-height:1.1}.ph.narrow #stats div{padding:5px 5px 5px 6px}
+.ph #say{margin:7px 0 3px;font-size:14px;line-height:1.35}.ph.narrow #say{font-size:13px}
+.fold{display:flex;width:100%;min-height:46px;margin-top:6px;padding:0 12px;align-items:center;justify-content:space-between;font:700 16px/1 var(--disp)}.fold .i{font-size:12px;color:var(--dim)}.fold[aria-expanded=true] .i{transform:rotate(90deg)}.folded{padding:4px 2px 6px}
+.ph #setup .foot{padding:8px 0 0;border-top:1px solid var(--ln);flex-wrap:nowrap;gap:8px}.ph #setup #start{flex:1;padding:0 10px}.ph.embed:not(.rot) #setup .foot{padding-right:calc(var(--chat) - var(--g))}
+.ph .keys{grid-template-columns:1fr;gap:12px}.ph .keys section:nth-child(n){grid-column:1}
+
+/* the lowest phones: tighten everything a little so the top of "More settings" shows and says there is more */
+.ph.short #setup .hd{height:24px;line-height:20px}.ph.short #stats{margin-top:5px}.ph.short #stats div{padding:3px 6px}.ph.short #say{margin:5px 0 1px}.ph.short #setup .row2{min-height:44px}.ph.short .fold{margin-top:4px}.ph.short #setup .foot{padding-top:6px}.ph.short #setup :is(.foot .plain,#start){min-height:46px}
+.ph #setup .rc{container-type:size}@container (max-height:290px){.ph:not(.rot) #setup .hd{display:none}} /* under 300 high the five names speak for themselves (a container query follows the turned game, a media query would not) */
+
+/* ---- pause and end on every touch screen: fixed buttons left, one page at a time right ---- */
+.touch .two-pane{display:grid;grid-template-columns:220px minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:0 18px;width:min(860px,100%);height:min(480px,100%);margin:auto;padding:18px;background:linear-gradient(180deg,#18223A,#0D1424)}
+.ph .two-pane{background:linear-gradient(90deg,rgba(13,20,36,.95),rgba(13,20,36,.88));grid-template-columns:clamp(160px,27%,224px) minmax(0,1fr);width:100%;height:100%;margin:0;gap:0 calc(var(--g) + 8px);padding:calc(var(--g) + var(--st)) calc(var(--g) + var(--sr)) calc(var(--g) + var(--sb)) calc(var(--g) + var(--sl))}
+.rail{display:flex;flex-direction:column;gap:7px;min-height:0}.rail h1{margin:0;font:800 42px/.9 var(--disp)}.rail .goal{margin:0;font:600 16px/1.1 var(--disp);color:var(--gold)}.ph.short .rail .goal{font-size:14px}.rail .win{color:var(--gold)}.rail .lose{color:#F87171}.rail .facts{margin:0 0 auto;gap:2px 10px;font-size:13px}.rail .facts b{font-size:18px}.rail .sub{margin:2px 0 auto;font-size:15px;color:#CBD5E1}.rail .primary{flex:none;min-height:50px;padding:0 8px}.rail .plain{flex:none;min-height:44px}.rail .pair{display:grid;grid-template-columns:1fr 1fr;gap:7px}.rail .pair .plain{padding:0 2px;line-height:1.05}.rail .sure{outline:2px solid var(--gold);outline-offset:1px}
+.ph .rail h1{font-size:36px}.ph.short .rail{gap:6px}.ph.short .rail h1{font-size:30px}.ph.short .rail .facts{font-size:12px}.ph.short .rail .facts b{font-size:16px}.ph.short .rail .plain,.ph.short .rail .primary{min-height:42px}
+.pane{display:flex;flex-direction:column;min-width:0;min-height:0}.pane .tabs{flex:none;margin-bottom:8px}.pane .tabs button{min-height:44px;padding:0 4px;font-size:16px}.pane .body{flex:1;min-height:0;padding:0 2px 0 0}.ph.rot.embed .pane .tabs{margin-right:var(--chat)}.ph .pane .body{padding-bottom:max(20px,var(--chat));-webkit-mask-image:linear-gradient(#000 calc(100% - 20px),transparent);mask-image:linear-gradient(#000 calc(100% - 20px),transparent)}.ph.rot .pane .body{padding-bottom:20px}
+.touch .pane .two h2:first-child{margin:4px 0 4px}.ph .pane .two{gap:0 22px}.ph.narrow .pane .two{grid-template-columns:1fr}.touch .pane .row2 .pick{min-width:122px}
+.pane table{font-size:15px}.pane th{position:sticky;top:0;background:#101A2D;z-index:1}.ph .pane table{font-size:14px}.ph .pane th{font-size:12px;padding:6px 5px}.ph .pane td{padding:0 5px;height:35px;white-space:nowrap}.ph.narrow .pane td,.ph.narrow .pane th{padding-left:3px;padding-right:3px}.ph.narrow .pane table{font-size:13px}.ph.narrow .pane td b{font-size:15px}
+.msg{display:flex;align-items:center;gap:9px;width:100%;min-height:40px;margin:0 0 5px;padding:5px 11px;border:1px solid var(--ln);border-radius:8px;background:rgba(43,57,80,.4);text-align:left;font-size:14px;line-height:1.3}.msg b{font:700 17px/1 var(--disp);color:var(--c)}.msg span{flex:1}.msg i{font:700 15px/1 var(--disp);color:var(--gold)}button.msg{min-height:44px;background:var(--p2)}.none{margin:14px 2px;color:var(--dim)}
+.touch .pane .keys{display:block;columns:2;column-gap:22px}.touch .pane .keys section{break-inside:avoid;padding-bottom:12px}.ph.narrow .pane .keys{columns:1}
+
+/* ---- the list that opens instead of a system popup ---- */
+#pick,#guide{position:fixed;inset:0;z-index:12;display:grid;place-items:center;background:rgba(6,11,22,.82);padding:calc(10px + var(--st)) calc(12px + var(--sr)) calc(10px + var(--sb)) calc(12px + var(--sl))}
+#pick .box{width:min(440px,100%);max-height:100%;display:flex;flex-direction:column;border:1px solid var(--ln2);border-radius:12px;background:#152036;overflow:hidden}#pick h2{margin:0;padding:12px 16px 9px;font-size:19px}
+#pick .ops{overflow-y:auto;overscroll-behavior:contain;padding:0 10px 10px;display:grid;gap:6px}#pick .cols{grid-template-columns:1fr 1fr}
+#pick button{min-height:48px;padding:6px 14px;font-size:16px;line-height:1.2;text-align:left}#pick button[aria-selected=true]{background:var(--gold);border-color:#FDE68A;color:#1B1503;font-weight:700}
+
+/* ---- first-match guide ---- */
+#guide .in{width:min(820px,100%);text-align:center}#guide h1{margin:0 0 12px;font:800 34px/1 var(--disp)}#guide .row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}#guide .row>div{padding:8px 8px 11px;border:1px solid var(--ln2);border-radius:11px;background:#152036}
+#guide svg{display:block;width:100%;max-width:120px;margin:0 auto 5px}#guide b{display:block;font:700 19px/1.05 var(--disp);color:var(--gold)}#guide span{display:block;margin-top:4px;font-size:14px;line-height:1.3;color:#E2E8F0}#guide .primary{margin-top:14px;min-width:190px;min-height:50px}
+.ph.narrow #guide{padding-left:calc(8px + var(--sl));padding-right:calc(8px + var(--sr))}.ph.narrow #guide .row{gap:6px}.ph.narrow #guide .row>div{padding:6px 5px 8px}.ph.narrow #guide b{font-size:17px}.ph.narrow #guide span{font-size:12.500px;line-height:1.25}.ph.short #guide h1{font-size:28px;margin-bottom:8px}.ph.short #guide .primary{margin-top:10px;min-height:46px}
+
+/* ---- "turn your phone", upright for the person holding it ---- */
+#turn{position:fixed;inset:0;z-index:15;display:grid;place-items:center;pointer-events:none}#turn .card{pointer-events:auto;transform:rotate(-90deg);display:flex;align-items:center;gap:14px;padding:14px 20px 14px 14px;max-width:calc(var(--vh) - 32px);border:1px solid var(--ln2);border-radius:14px;background:#0F1930;animation:hintin .25s ease-out}
+#turn svg{width:58px;height:58px;flex:none}#turn g{transform-origin:32px 32px;animation:turnit 1.5s .35s cubic-bezier(.6,0,.3,1) 2 both}#turn p{margin:0}#turn b{display:block;font:700 21px/1.1 var(--disp)}#turn span{display:block;margin-top:3px;font-size:14px;color:#CBD5E1}
+@keyframes turnit{0%,12%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}@keyframes hintin{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){#turn g{animation:none;transform:rotate(-90deg)}#turn .card{animation:none}}
+
+/* ---- graphics coming back (any device) ---- */
+#lost{position:fixed;inset:0;z-index:18;display:grid;place-items:center;text-align:center;background:#1D5F9C;padding:20px}#lost h1{margin:0;font:800 40px/1 var(--disp)}#lost p{margin:10px auto 0;max-width:420px;font-size:16px}#lost button{margin-top:18px}
+
+/* ---- installing, and "Ready to play offline" ---- */
+#pick .steps{margin:0;padding:2px 20px 14px 38px;font-size:16px;line-height:1.4;overflow-y:auto}#pick .steps li{margin:6px 0}#pick .ops .primary{text-align:center}
+#note{position:fixed;left:0;right:0;top:calc(10px + var(--st));z-index:14;display:grid;place-items:center;pointer-events:none}#note span{padding:9px 18px;border-radius:9px;background:#0F1930;border:1px solid var(--ln2);font:700 18px/1.1 var(--disp);color:#86EFAC;animation:hintin .25s ease-out}

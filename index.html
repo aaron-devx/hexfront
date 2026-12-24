@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" data-app="">
+<head>
+<meta charset="utf-8">
+<title>HexFront 3v3</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/phone.css">
+<link rel="stylesheet" href="css/phone-sheets.css">
+</head>
+<body>
+<div id="app">
+<canvas id="view" tabindex="0" aria-label="Battlefield"></canvas>
+<div id="hud" hidden></div>
+<div id="float" aria-hidden="true"></div>
+<div id="modal"></div>
+<div id="load" class="first"><div><h1>HexFront</h1><p id="loadmsg">Raising the islands</p><div class="bar"><i id="loadbar"></i></div><button type="button" class="primary" id="reload" hidden onclick="location.reload()">Reload</button></div></div>
+</div>
+<noscript>HexFront needs JavaScript and WebGL to run.</noscript>
+<script>function bootFail(){document.getElementById('loadmsg').textContent='The game files did not finish downloading. Check your connection and reload the page.';if(matchMedia('(pointer:coarse)').matches)document.getElementById('reload').hidden=false}</script>
+<script type="module" src="js/client/main.js" onerror="bootFail()"></script>
+</body>
+</html>
