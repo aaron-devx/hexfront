@@ -1,0 +1,36 @@
+# Builds the website from this folder and puts it online, every time something changes on main.
+name: Website
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: website
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm ci && node tools/build.js
+      - run: cp download/HexFront.apk dist/web/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/web
+  online:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.online.outputs.page_url }}
+    steps:
+      - id: online
+        uses: actions/deploy-pages@v5
