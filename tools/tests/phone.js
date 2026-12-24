@@ -68,7 +68,7 @@ function clear() {
 async function play() {
   const v = /versionName=(\S+)/.exec(sh('dumpsys', 'package', 'com.google.android.webview')); say('Android ' + sh('getprop', 'ro.build.version.release') + ', web view ' + (v ? v[1] : '?'));
   adb('install', '-r', APK); sh('settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed'); sh('settings', 'put', 'global', 'hide_error_dialogs', '1'); adb('logcat', '-c'); sh('am', 'start', '-W', '-n', APP + '/.MainActivity');
-  if (!await until('the game starts', "!!document.querySelector('#start')", 120)) return; clear(); shot('start');
+  if (!await until('the game starts', "!!document.querySelector('.home')", 120)) return; clear(); shot('start');
   await ask("(location.search = 'test', 1)"); await sleep(1500); if (!await until('it starts with its test hooks', "!!window.HF && !!document.querySelector('#start') && document.querySelector('#load').style.display === 'none'", 120)) return; // HF: see main.js
   await ask("(window.oops = [], addEventListener('error', (e) => oops.push(e.message)), addEventListener('unhandledrejection', (e) => oops.push(String(e.reason))), 1)"); say(JSON.stringify(await ask('{ app: document.documentElement.dataset.app, look: document.documentElement.className, screen: [innerWidth, innerHeight, devicePixelRatio], webgl2: HF.renderer.capabilities.isWebGL2, hdr: HF.post.hdr }'))); say('menu: ' + await speed(4)); shot('menu');
   await tapOn('#start'); if (!await until('a touch on Start begins a match', "!!HF.game && document.querySelector('#load').style.display === 'none' && HF.game.sim.time > 3", 90)) return;
