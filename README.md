@@ -1,7 +1,7 @@
 <div align="center">
 
 <p>
-  <img src="assets/hexfront-banner.webp" alt="HexFront, a 3v3 hex strategy game" width="100%" />
+  <img src="assets/hexfront-banner.webp" alt="HexFront, 3v3 hex strategy: a blue army with its Core against a red one with a dragon and a phoenix" width="100%" />
 </p>
 
 ### **Build your base. Hold your lane. Destroy all three red Cores.**
@@ -40,10 +40,12 @@
 
 ---
 
-> **Offline by design.** No account, no ads, no tracking. After the first visit it starts without internet, and the APK never needs it. The other five commanders are computer players.
+> **Offline by design.** No account, no ads, no tracking. After the first visit it starts without internet, and the APK never needs it. Your stars, medals, skins and the battle you left stay on your device. All other commanders are computer players.
+
+<p align="center"><strong>See it in action:</strong></p>
 
 <p align="center">
-  <img src="assets/phone.webp" alt="HexFront on a phone: the setup page, and placing a Farm" width="100%" />
+  <img src="assets/demo.webp" alt="An attack on the blue base: the Core's laser, turrets, tanks and three helicopters stop a red column" width="844" />
 </p>
 
 ## Play
@@ -78,8 +80,8 @@ Eight chapters with ten missions each, every one on its own map. Chapter 1 is yo
 | 7. Four Banners | 4 against 4 | Commodore Ines Calder joins. Artillery |
 | 8. The Nightmare Crown | 4 against 4 | The hardest enemies in the game |
 
-| | |
-|--|--|
+| In the story | Detail |
+|--------------|--------|
 | **Learn by doing** | A lesson stops the battle, dims the screen and points at the one thing to tap. Each new unit and building gets one. They come by themselves the first time, and can be repeated later |
 | **Three stars** | Win, keep your Core above 60%, and one goal that changes with the mission |
 | **Three difficulties** | Easy, Normal, Hard, chosen for each mission |
@@ -88,11 +90,11 @@ Eight chapters with ten missions each, every one on its own map. Chapter 1 is yo
 
 **Creative** is the free match: three against three, five maps, your own rules.
 
-## Skins
+| Main screen | Story map |
+|:--:|:--:|
+| <img src="assets/menu.webp" alt="The main screen with Story, Creative, Skins, Summon and Medals" width="420" /> | <img src="assets/story.webp" alt="Chapter 3 on the story map, with stars on the missions already won" width="420" /> |
 
-<p align="center">
-  <img src="assets/skins.webp" alt="The skins page with the Red Dragon helipad, and a Mythic skin coming through the summon gate" width="100%" />
-</p>
+## Skins
 
 50 skins, 30 for units and 20 for buildings. Each has its own shape, shots, hits and sounds, and changes nothing about how strong a unit is.
 
@@ -104,6 +106,14 @@ Eight chapters with ten missions each, every one on its own map. Chapter 1 is yo
 
 Everyone starts with 100,000 gems and 100,000 coins. More come from stars, medals and wins. There is nothing to buy with real money.
 
+<p align="center">
+  <img src="assets/summon.webp" alt="Ten summons: the gate turns red, a Mythic skin comes through, then the ten results" width="720" />
+</p>
+
+<p align="center">
+  <img src="assets/skins.webp" alt="All 50 skins: 14 Mythic, 17 Legendary and 19 Uncommon" width="100%" />
+</p>
+
 ## How a match works
 
 1. You lead the blue side with two allied commanders, Mara and Otto, against three red ones: Raske, Kolt and Sorn.
@@ -111,6 +121,12 @@ Everyone starts with 100,000 gems and 100,000 coins. More come from stars, medal
 3. Population is limited. **Houses** raise the limit.
 4. Red comes at you down the lanes. Turrets, walls and gates buy time.
 5. **Destroy all three red Cores** before they destroy yours. If only your own falls, you go on with your allies' units.
+
+```text
+earn  →  build  →  train  →  hold the lane  →  attack a red Core  →  three down: you win
+  ↑                                 │
+  └───── repair and rebuild ────────┘
+```
 
 ## Maps
 
