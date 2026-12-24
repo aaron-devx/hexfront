@@ -1,6 +1,7 @@
 // Plays the sound library (SoundBank.js) in the world: distance, height, air absorption, echo, voice limits, engine and weather beds,
 // radio replies, and a five-state adaptive score that is synthesised live.
 import { SR, SOUNDS, render, variants, space } from './SoundBank.js';
+import { callOf } from './SkinSounds.js';
 import { view } from './View.js';
 // Phones: two takes of each sound instead of up to five, and dull sounds (most of them) kept at half the sample rate. 27 MB becomes about 12.
 const takes = (n) => (view.touch ? Math.min(2, variants(n)) : variants(n));
@@ -56,8 +57,10 @@ export class AudioDirector {
   building(type, p = null, v = 1, wait = 0) { const n = `at_${AT[type] || type}`; if (!SOUNDS[ALIAS[n] || n]) return; if (wait) setTimeout(() => this.play(n, p, v), wait * 1000); else this.play(n, p, v); }
   // A blast close by pushes the music down for a moment, so it lands harder
   duck(k) { const g = this.mus?.gain; if (!g || k < 0.25) return; const t = this.ctx.currentTime, top = this.vol.music * 0.85; g.cancelScheduledValues(t); g.setTargetAtTime(top * (1 - 0.6 * k), t, 0.02); g.setTargetAtTime(top, t + 0.22, 0.45); }
+  // The skins worn in this battle. Their sounds are made one by one in the quiet seconds at the start, so the first shot does not stutter
+  dress(skins) { this.skins = skins; if (!this.ctx) return; const L = []; for (const s of Object.values(skins)) for (const n of [`sk_${s.style}_s`, `sk_${s.style}_h`, callOf(s)]) for (let v = 0; v < takes(n); v++) if (!this.bufs.has(n + v)) L.push([n, v]); const id = (this.dressing = {}), go = () => { const q = L.shift(); if (!q || this.dressing !== id) return; try { if (!this.bufs.has(q[0] + q[1])) this.buffer(...q); } catch { return; } setTimeout(go, view.touch ? 220 : 60); }; setTimeout(go, 400); }
   // Radio reply from whoever was just selected or given an order: what = sel, go or att
-  voice(e, what) { const c = this.ctx; if (!this.talk || !c || c.state !== 'running' || !e?.def) return; const k = e.def.isBuilder ? 'bld' : { infantry: 'inf', land_vehicle: 'veh', naval: 'sea', air: 'air' }[e.domain]; if (!k || c.currentTime - this.spokeAt < (what === 'sel' ? 1.5 : 1)) return; this.spokeAt = c.currentTime; this.play(`${k}_${k === 'bld' && what === 'att' ? 'go' : what}`, null, 1, 0.97 + (e.id % 7) * 0.012); }
+  voice(e, what) { const c = this.ctx; if (!this.talk || !c || c.state !== 'running' || !e?.def) return; const sk = what !== 'go' && e.owner === 0 && this.skins?.[e.type]; if (sk) { if (c.currentTime - this.spokeAt < 1.5) return; this.spokeAt = c.currentTime; this.play(callOf(sk), null, 0.8, sk.rate); return; } const k = e.def.isBuilder ? 'bld' : { infantry: 'inf', land_vehicle: 'veh', naval: 'sea', air: 'air' }[e.domain]; if (!k || c.currentTime - this.spokeAt < (what === 'sel' ? 1.5 : 1)) return; this.spokeAt = c.currentTime; this.play(`${k}_${k === 'bld' && what === 'att' ? 'go' : what}`, null, 1, 0.97 + (e.id % 7) * 0.012); }
   // Continuous beds: engines, footsteps, fire, sea and wind. Each is one looping sound whose level follows the scene.
   bed(n, v, tc = 0.25) { const c = this.ctx; if (!c || c.state !== 'running') return; let b = this.beds[n]; if (!b) { if (v < 0.01) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = this.buffer(n, 0); s.loop = true; g.gain.value = 0; s.connect(g); g.connect(this.sfx); s.start(0, Math.random()); b = this.beds[n] = { g, v: 0 }; } if (Math.abs(b.v - v) < 0.008 && v) return; b.v = v; b.g.gain.setTargetAtTime(v, c.currentTime, tc); }
   engines(L) { const alt = 1 - 0.75 * Math.min(1, Math.max(0, (this.h - 60) / 300)), f = (x, m) => Math.min(m, m * (1 - Math.exp(-1.1 * x))) * alt; this.bed('lp_tank', f(L.tank, 0.95)); this.bed('lp_truck', f(L.truck, 0.8)); this.bed('lp_ship', f(L.ship, 0.9)); this.bed('lp_foot', f(L.foot * 0.5, 0.8)); this.bed('lp_fire', f(L.fire, 0.9)); }

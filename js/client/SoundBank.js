@@ -171,6 +171,9 @@ function fit(o, target, loop) {
   const W = Math.floor(0.06 * SR), k = 1 - Math.exp(-TAU * 200 / SR); let l = 0, e = 0, n = 0, best = 0; for (let i = 0; i < o.length; i++) { l += k * (o[i] - l); const y = o[i] - l; e += y * y; if (++n === W || i === o.length - 1) { if (n > W / 3) best = Math.max(best, Math.sqrt(e / n)); e = 0; n = 0; } }
   const g = target / (best || 1); for (let i = 0; i < o.length; i++) { const y = o[i] * g, m = Math.abs(y); o[i] = m < 0.6 ? y : Math.sign(y) * (0.6 + 0.38 * Math.tanh((m - 0.6) / 0.38)); } if (!loop) { const f = Math.min(o.length, Math.floor(0.01 * SR)); for (let i = 0; i < f; i++) o[o.length - 1 - i] *= i / f; } return o;
 }
+// For the skins (SkinSounds.js): the same instruments, and a way to add to the library
+export const kit = { make, noise, tone, ring, bell, thud, boom, crack, whoosh, brass, clank, rubble, sat, echo, level, R, rr };
+export const addSounds = (list, loud) => { Object.assign(SOUNDS, list); Object.assign(LOUD, loud); };
 export const variants = (n) => SOUNDS[n]?.[0] || 0;
 export function render(n, v = 0) { let h = 7; for (const c of n) h = (h * 31 + c.charCodeAt(0)) % 100003; seed = h * 97 + v * 7919 + 11; return fit(SOUNDS[n][1](v), LOUD[n] ?? 0.12, n.startsWith('lp_')); }
 // Impulse response of open ground with hills around it
