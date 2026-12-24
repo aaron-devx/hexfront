@@ -9,10 +9,10 @@ export class AITacticalMicro {
       if (u.lastHit > sim.time - 1 && u.lastHitHex >= 0) { const a = sim.byId.get(u.lastHitBy); if (a?.type === 'light_helicopter') board.airHit = true; if (a?.type === 'missile_truck') board.siegeHit = true; }
       if (u.domain === 'air') { this.heli(u); continue; }
       const f = u.hp / u.maxHp;
-      if (f < RETREAT[tier] && u.ai !== 'evac' && !u.def.isBuilder && sim.time - u.lastHit < 6 && (u.domain !== 'infantry' || tier >= 3 || p.structs.some((s) => s.type === 'hospital'))) { const h = this.haven(u); if (h >= 0 && G.dist(h, u.hex) > 2 && bot.act()) { u.ai = 'evac'; u.evacT = sim.time; bot.do({ type: 'move', ids: [u.id], hex: h }); } continue; }
+      if (f < RETREAT[tier] && u.ai !== 'evac' && !u.def.isBuilder && !u.cargo?.length && sim.time - u.lastHit < 6 && (u.domain !== 'infantry' || tier >= 3 || p.structs.some((s) => s.type === 'hospital'))) { const h = this.haven(u); if (h >= 0 && G.dist(h, u.hex) > 2 && bot.act()) { u.ai = 'evac'; u.evacT = sim.time; bot.do({ type: 'move', ids: [u.id], hex: h }); } continue; }
       if (u.ai === 'evac') { if (f > 0.9 || sim.time - u.evacT > 60) u.ai = 'main'; continue; }
-      if (u.def.isBuilder) { if (tier >= 2 && sim.time - u.lastHit < 1.5 && f < 0.7 && bot.act()) { sim.moveTo(u, bot.home, true); u.holdUntil = sim.time + 5; } continue; }
-      if (tier >= 3 && u.engaged && (u.type === 'sniper' || u.type === 'rocketeer' || u.type === 'missile_truck')) this.kite(u);
+      if (u.def.isBuilder) { if (!u.ploy && tier >= 2 && sim.time - u.lastHit < 1.5 && f < 0.7 && bot.act()) { sim.moveTo(u, bot.home, true); u.holdUntil = sim.time + 5; } continue; }
+      if (tier >= 2 && u.engaged && (u.type === 'sniper' || (tier >= 3 && u.type === 'gunner') || u.type === 'rocketeer' || u.type === 'missile_truck')) this.kite(u);
     }
     for (const s of p.structs) if (s.lastHit > sim.time - 1) { const a = sim.byId.get(s.lastHitBy); if (a?.type === 'missile_truck') board.siegeHit = true; if (a?.type === 'light_helicopter') board.airHit = true; }
     if (tier >= 4) this.medevac();

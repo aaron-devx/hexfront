@@ -5,6 +5,7 @@ import { UNITS } from '../shared/UnitsRegistry.js';
 import { TIERS, profileFor } from '../shared/Balance.js';
 import { T } from '../shared/GameConfig.js';
 import { AITacticalMicro } from './AITacticalMicro.js';
+import { AISchemes } from './AISchemes.js';
 
 const val = (e) => (e.def.cost || 300) * (0.35 + 0.65 * e.hp / e.maxHp);
 
@@ -42,7 +43,7 @@ export class AIStrategist {
     const byD = (a, b) => G.dist(a, core) - G.dist(b, core); this.farmland.sort(byD); this.gold.sort(byD); this.oil.sort(byD);
     // Where this map sends us: ways out of the base, routes to the enemy, and whether there is a sea worth fighting over
     this.lanes = m.lanes[p.team]; this._lanes = this.lanes.map((l) => l.exit); this.oil = this.oil.filter((h) => m.seaSize[m.sea[h]] > 150); this.K = m.scale; this.navyOk = false; for (const h of G.disc(core, Math.round(9 * m.scale))) if (this.port(h)) { this.navyOk = true; break; } if (!this.navyOk && this.role === 'siege_naval') this.role = 'siege_anchor';
-    this.micro = new AITacticalMicro(this);
+    this.micro = new AITacticalMicro(this); this.schemes = new AISchemes(this); this.counter = 0;
   }
   pickStaging() { const G = this.sim.map.grid; let best = this.home, bs = 1e9; const q = G.q[this.home] + this.side * 3, v = G.r[this.home] + G.q[this.home] / 2; for (const c of G.disc(this.home, 5)) if (this.sim.map.buildable(c)) { const s = Math.abs(G.q[c] - q) + Math.abs(G.r[c] + G.q[c] / 2 - v * 0.85); if (s < bs) { bs = s; best = c; } } return best; }
   port(h) { const m = this.sim.map; return m.harborOk(h) && m.seaSize[m.sea[h]] > 150; } // a pond does not count
@@ -73,9 +74,10 @@ export class AIStrategist {
     this.expeditions(c); this.unblock();
     this.spend(c, threat);
     this.defend(c, threat);
+    this.schemes.run(c, threat);
     this.pings(c);
     this.army(c, threat);
-    this.navy(c); this.air(c); if (tier >= 2) this.amphibious(c);
+    this.navy(c); this.air(c); if (tier >= 1) this.amphibious(c);
     if (tier >= 1) this.scouting(c);
     void sim; void p; void board;
   }
@@ -100,7 +102,7 @@ export class AIStrategist {
   spend(c, threat) {
     const { sim, p, tier, prof, role } = this, G = sim.map.grid, t = sim.time, n = c.n, wants = [], cyc = sim.eco.incomePerCycle(p), farms = (n.farm || 0), pumps = (n.oil_pump || 0);
     // Only commit to as many sites as the crew can actually work on.
-    let sites = 0; for (const s of p.structs) if ((!s.done || s.upgrade) && !STRUCTURES[s.type].mine) sites++; const room = sites < c.builders.length + (tier >= 3 ? 1 : 0);
+    let sites = 0; for (const s of p.structs) if (!s.proxy && (!s.done || s.upgrade) && !STRUCTURES[s.type].mine) sites++; const room = sites < c.builders.length + (tier >= 3 ? 1 : 0);
     const add = (pri, cost, run, save = true, unit = false) => { if (unit || room || pri >= 78) wants.push({ pri, cost, run, save }); };
     // builders
     const goalB = [2, 2, 3, 4, 4][tier]; const haveB = n.builder || 0;
@@ -145,8 +147,8 @@ export class AIStrategist {
     if (roomMil && used < 0.999) {
       const depth = [1, 1, 2, 2, 3][tier], pri = threat?.own ? 92 : mil < [3, 6, 8, 10, 10][tier] && t > 60 ? 79 : 52;
       for (const s of p.structs) {
-        if (!s.done || !s.def.produces || s.type === 'core' || s.blocked || s.queue.length >= depth) continue;
-        const u = this.pickUnit(s, c); if (!u) continue; add(pri + (s.queue.length ? -6 : 0) + sim.rnd() * 3, UNITS[u].cost, () => this.do({ type: 'queue', sid: s.id, utype: u }), s.type === 'helipad' ? cyc > 9000 : true, true);
+        if (!s.done || !s.def.produces || s.type === 'core' || s.blocked || s.queue.length >= depth || (s.proxy && (s.full || threat?.own))) continue;
+        const u = this.pickUnit(s, c); if (!u) continue; add(pri + (s.queue.length ? -6 : 0) + (s.proxy && !threat?.own ? 4 : 0) + sim.rnd() * 3, UNITS[u].cost, () => this.do({ type: 'queue', sid: s.id, utype: u }), s.type === 'helipad' ? cyc > 9000 : true, true);
       }
     }
     wants.sort((a, b) => b.pri - a.pri); let budget = p.coins;
@@ -171,8 +173,8 @@ export class AIStrategist {
       const drag = Math.max(0, (sim.time - 840) / 300); if (W.missile_truck) W.missile_truck += drag * 1.6; W.heavy_tank += drag; if ((n.missile_truck || 0) >= [0, 1, 3, 4, 5][tier] + Math.min(2, Math.floor(drag))) W.missile_truck = 0; if ((n.humvee || 0) >= (role === 'skirmish_harass' ? 9 : 7)) W.humvee = 0;
     } else if (s.type === 'harbor') {
       if (tier < 1) return null; const nav = role === 'siege_naval' || (comp.destroyer || 0) >= 2;
-      if ((n.destroyer || 0) < (nav ? 4 : 1)) W.destroyer = 3; if ((n.submarine || 0) < (nav ? 2 : 0) + (comp.destroyer ? 1 : 0)) W.submarine = 1.5; if ((n.speedboat || 0) < 1 && !n.destroyer) W.speedboat = 1.5;
-      if (tier >= 2 && !n.barge && sim.time > 300 && (nav || tier >= 3)) W.barge = 3;
+      if ((n.destroyer || 0) < (nav ? 4 : 1)) W.destroyer = 3; if ((n.submarine || 0) < (nav ? 2 : 0) + (comp.destroyer ? 1 : 0)) W.submarine = 1.5; if ((n.speedboat || 0) < (nav ? 3 : 2)) W.speedboat = n.speedboat ? 1.2 : 2.2;
+      if (!n.barge && sim.time > [0, 420, 300, 260, 220][tier] && (nav || tier >= 3)) W.barge = 3;
     } else if (s.type === 'helipad') { if ((n.light_helicopter || 0) < [0, 1, 2, 3, 4][tier]) W.light_helicopter = 1; }
     if (cyc < 3000) for (const u in W) if (UNITS[u].cost > 5000) W[u] *= 0.3;
     let sum = 0; for (const u in W) sum += Math.max(0, W[u]); if (sum <= 0) return null; let r = sim.rnd() * sum; for (const u in W) { r -= Math.max(0, W[u]); if (r <= 0 && W[u] > 0) return u; } return null;
@@ -215,7 +217,7 @@ export class AIStrategist {
     const best = this.bestSpot(spots); if (best < 0) return false; return this.do({ type: 'build', btype: type, hex: best });
   }
   placeNear(type, around, r = 2) { const { sim, p } = this, G = sim.map.grid, spots = []; for (const h of G.disc(around, r)) { if (sim.map.terrain[h] === T.FARM || sim.map.terrain[h] === T.GOLD || !this.mine(h) || sim.build.check(p, type, h, true) || this.crowd(h) > 3) continue; const s = G.dist(h, around) - (G.x[h] - G.x[around]) * this.side / 18 + sim.rnd() * 0.5; spots.push([s, h]); } const best = this.bestSpot(spots); return best < 0 ? false : this.do({ type: 'build', btype: type, hex: best }); }
-  placeForward(type) { const s = this.p.structs.filter((x) => x.done && x.type !== 'wall').sort((a, b) => (b.x - a.x) * this.side)[0]; return s ? this.placeNear(type, s.hex, 3) : false; }
+  placeForward(type) { const s = this.p.structs.filter((x) => x.done && !x.proxy && x.type !== 'wall').sort((a, b) => (b.x - a.x) * this.side)[0]; return s ? this.placeNear(type, s.hex, 3) : false; }
   placeHarbor() {
     const { sim, p } = this, G = sim.map.grid; let best = -1, bs = 1e9; const north = G.r[this.home] + G.q[this.home] / 2;
     for (let h = 0; h < sim.map.n; h++) { if (!this.port(h)) continue; const d = G.dist(h, this.home); if (d > 9 * this.K) continue; const s = d + (this.board.heat[h] || 0) * 2 - (north ? Math.abs(G.r[h] + G.q[h] / 2) * 0.12 : 0); if (s < bs) { bs = s; best = h; } }
@@ -225,7 +227,7 @@ export class AIStrategist {
   placeAt(type, hex) {
     const { sim, p } = this, err = sim.build.check(p, type, hex, false); if (!err) { this.board.claims.set(hex, { owner: p.idx, at: sim.time }); return this.do({ type: 'build', btype: type, hex }); }
     if (!err.startsWith('Too far') || this.expedition) return false; const crew = type === 'oil_rig' ? this.c.boats : this.c.builders; if (!crew.length || (type !== 'oil_rig' && crew.length < 2)) return false;
-    const u = crew.filter((x) => !x.inside).sort((a, b) => sim.map.grid.dist(a.hex, hex) - sim.map.grid.dist(b.hex, hex))[0]; if (!u) return false;
+    const u = crew.filter((x) => !x.inside && !x.ploy).sort((a, b) => sim.map.grid.dist(a.hex, hex) - sim.map.grid.dist(b.hex, hex))[0]; if (!u) return false;
     if (!sim.path.find(p.team, u.domain, u.hex, hex, { within: 3 }).reached) { this.board.claims.set(hex, { owner: (p.idx + 1) % 6, at: sim.time }); return false; }
     this.expedition = { type, hex, id: u.id, at: sim.time }; this.board.claims.set(hex, { owner: p.idx, at: sim.time }); sim.goNear(u, hex, 2); u.order = { t: 'move', hex }; u.holdUntil = sim.time + 40 * this.K; return null;
   }
@@ -275,7 +277,7 @@ export class AIStrategist {
     }
     if (!crisis && !threat.core && this.board.enemyPower(threat.hex, 5) < 4000) { const few = c.army.filter((u) => !u.engaged && u.ai !== 'hold' && u.ai !== 'raid' && G.dist(u.hex, threat.hex) < 9).slice(0, 8); if (few.length) this.send(few, threat.hex); return; }
     if (!threat.own && this.tier < 3 && G.dist(threat.hex, this.home) > 12 * this.K) return;
-    this.mode = 'defend'; this.atk = null; const list = c.army.filter((u) => u.ai !== 'hold' && u.type !== 'missile_truck'); list.forEach((u) => { u.ai = 'main'; });
+    this.mode = 'defend'; this.atk = null; const list = c.army.filter((u) => u.ai !== 'hold' && u.type !== 'missile_truck' && (u.ai !== 'ploy' || (threat.own && crisis && G.dist(u.hex, this.home) < 14))); list.forEach((u) => { u.ai = 'main'; });
     const go = list.filter((u) => !u.engaged && (threat.own || G.dist(u.hex, threat.hex) < 26 * this.K)); if (go.length) this.send(go, threat.hex);
   }
   pings(c) {
@@ -299,7 +301,7 @@ export class AIStrategist {
     if (tier === 0) { list.sort((a, b) => G.dist(a.hex, this.home) - G.dist(b.hex, this.home)); return list[0]?.hex ?? cores.sort((a, b) => G.dist(a.hex, this.home) - G.dist(b.hex, this.home))[0].hex; }
     const team = tier >= 2 || (tier === 1 && sim.time > 720); if (team && board.joint && sim.players[board.joint.owner].alive) return board.joint.hex;
     // Pick a victim: nearest for Normal, weakest and least defended for higher tiers.
-    const sc = cores.map((c) => { const q = sim.players[c.idx]; let s = G.dist(c.hex, this.home); if (tier >= 2) { s += board.enemyPower(c.hex, 7) / 2500; if (board.known.has(q.core.id) || tier >= 3) s -= (1 - q.core.hp / q.core.maxHp) * 14; } return [s, c]; }).sort((a, b) => a[0] - b[0]);
+    const sc = cores.map((c) => { const q = sim.players[c.idx]; let s = G.dist(c.hex, this.home); if (c.idx === this.schemes.foe && sim.time < this.schemes.angry) s -= 7; if (tier >= 2) { s += board.enemyPower(c.hex, 7) / 2500; if (board.known.has(q.core.id) || tier >= 3) s -= (1 - q.core.hp / q.core.maxHp) * 14; } return [s, c]; }).sort((a, b) => a[0] - b[0]);
     const victim = sc[0][1]; let hex = victim.hex;
     if (tier >= 3 || role === 'skirmish_harass') { const eco = list.filter((k) => k.owner === victim.idx && STRUCTURES[k.type].income_per_cycle && k.type !== 'core' && G.dist(k.hex, victim.hex) > 3); if (eco.length && sim.rnd() < 0.45) hex = eco[0].hex; }
     if (team) board.joint = { hex, owner: victim.idx, by: p.idx, until: sim.time + 100 * this.K, at: sim.time, ready: new Set(), lane: -1 };
@@ -308,7 +310,6 @@ export class AIStrategist {
   army(c, threat) {
     const { sim, p, tier, board } = this, G = sim.map.grid, t = sim.time, late = tier >= 1 && t > [0, 720, 540, 480, 420][tier];
     for (const u of c.army) { if (u.ai === 'hold' && t > u.holdTill) u.ai = 'main'; if (u.ai === 'evac' && u.hp >= u.maxHp * 0.9) u.ai = 'main'; if (u.ai === 'drop' && !u.inside && !u.order && t > (u.dropT || 0) + 30) u.ai = 'main'; }
-    this.harass(c);
     const fighters = this.free(c.army).filter((u) => u.type !== 'medic'), meds = this.free(c.army).filter((u) => u.type === 'medic');
     if (this.mode === 'attack') {
       const g = c.army.filter((u) => u.ai === 'atk'), A = this.atk; if (!A || g.length < Math.max(1, A.start * [0, 0.2, 0.25, 0.25, 0.25][tier]) || t > A.until) { this.endAttack(g, tier >= 1); return; }
@@ -345,10 +346,10 @@ export class AIStrategist {
     if (this.mode === 'defend') return;
     const full = Math.min(p.popCap - [2, 2, 3, 4, 4][tier], p.popCap * this.prof.max_active_military_ratio_of_cap), need = Math.min(Math.min([3, 12, 18, 21, 23][tier] + (late ? 5 : 0), Math.max(4, p.popCap * ([0.3, 0.5, 0.6, 0.6, 0.6][tier] + (late ? 0.08 : 0)))) * (this.grit || 1), Math.max(4, full * 0.86)), jointCall = (tier >= 2 || late) && board.joint && board.joint.by !== p.idx && t - board.joint.at < 30;
     const power = fighters.reduce((a, u) => a + u.def.housing, 0);
-    const seenFoe = [...board.sightings.values()].reduce((a, x) => a + (t - x.at < 40 ? x.v : 0), 0), ours = sim.players.reduce((a, q) => a + (q.team === p.team ? q.units.reduce((b, u) => b + (u.def.weapons.length ? val(u) : 0), 0) : 0), 0), winning = tier >= 1 && t > 240 && ours > seenFoe * 2.2 && power >= need * 0.55;
+    const seenFoe = [...board.sightings.values()].reduce((a, x) => a + (t - x.at < 40 ? x.v : 0), 0), ours = sim.players.reduce((a, q) => a + (q.team === p.team ? q.units.reduce((b, u) => b + (u.def.weapons.length ? val(u) : 0), 0) : 0), 0), winning = tier >= 1 && ((t > 240 && ours > seenFoe * 2.2 && power >= need * 0.55) || (t < this.counter && power >= Math.max(5, need * 0.7)));
     if ((t >= this.nextWave - (winning ? 30 : 0) && (power >= need || winning)) || (jointCall && power >= need * 0.65)) {
       const hex = this.chooseTarget(); if (hex == null) return; let g = fighters; if (tier === 0) g = fighters.filter((u) => u.domain === 'infantry').slice(0, TIERS.Easy.waveSize); else if (tier === 1) g = fighters.slice(0, Math.ceil(fighters.length * 0.8));
-      if (tier >= 1) g = g.concat(meds); g.forEach((u) => { u.ai = 'atk'; }); this.mode = 'attack'; const legs = this.legs(hex); this.atk = { hex, until: t + 230 * this.K, start: g.length, size: g.length, legs, leg: 0, legAt: t }; this.nextWave = t + this.prof.attack_wave_interval_sec; if (this.act()) this.do({ type: 'amove', ids: g.map((u) => u.id), hex: legs[0] ?? hex });
+      if (tier >= 1) g = this.schemes.flank(g.concat(meds), hex); g.forEach((u) => { u.ai = 'atk'; }); this.mode = 'attack'; const legs = this.legs(hex); this.atk = { hex, until: t + 230 * this.K, start: g.length, size: g.length, legs, leg: 0, legAt: t }; this.nextWave = t + this.prof.attack_wave_interval_sec; if (this.act()) this.do({ type: 'amove', ids: g.map((u) => u.id), hex: legs[0] ?? hex });
       if (tier >= 1) { const pace = Math.min(...g.filter((u) => u.type !== 'missile_truck').map((u) => u.def.speed), 9); g.forEach((u) => { u.pace = pace; }); } // march together, arrive together
       if (!p.human && p.team === 0 && sim.players[0].human) { const v = sim.players.find((q) => sim.map.cores[q.idx] === hex); sim.emit({ t: 'chat', from: p.idx, msg: v ? `Pushing ${v.slot}'s Core with ${g.length} units. Join me!` : `Raiding enemy buildings with ${g.length} units.` }); }
       return;
@@ -371,17 +372,10 @@ export class AIStrategist {
   endAttack(g, back) { // learn from it: a wave that was wiped out makes the next one bigger, a broken Core resets that
     const A = this.atk, q = A && this.sim.players.find((x) => this.sim.map.cores[x.idx] === A.hex); if (this.tier >= 1 && A) this.grit = q && !q.alive ? 1 : g.length < (A.size || 1) * 0.4 ? Math.min(1.7, (this.grit || 1) + 0.12 + this.tier * 0.04) : this.grit;
     this.mode = 'gather'; this.atk = null; g.forEach((u) => { u.ai = 'main'; u.pace = 0; }); if (back && g.length && this.act()) this.do({ type: 'move', ids: g.map((u) => u.id), hex: this.staging }); }
-  harass(c) { // fast units pick off exposed income
-    const { sim, p, tier, role, board } = this, G = sim.map.grid; if (tier < 2 || (role !== 'skirmish_harass' && tier < 3) || sim.time < [0, 0, 150, 110, 80][tier]) return;
-    const pool = c.army.filter((u) => (u.type === 'humvee' || (u.type === 'gunner' && tier >= 4)) && (!u.ai || u.ai === 'main' || u.ai === 'raid')).slice(0, tier + 2), raid = pool.filter((u) => u.ai === 'raid'); if (!raid.length && pool.length < 2) return; pool.forEach((u) => { u.ai = 'raid'; });
-    const idle = pool.filter((u) => !u.engaged && !u.moving && u.hp > u.maxHp * 0.4); if (!idle.length) return;
-    let best = null, bs = 1e9; for (const k of board.known.values()) { if (!sim.players[k.owner].alive || !STRUCTURES[k.type].income_per_cycle || k.type === 'core' || k.type === 'oil_rig') continue; const s = G.dist(k.hex, idle[0].hex) * 0.5 + board.heat[k.hex] * 1.4 + board.enemyPower(k.hex, 4) / 2000; if (s < bs) { bs = s; best = k.hex; } }
-    if (best == null) { const mids = this.gold.filter((h) => Math.abs(G.q[h]) < 8); if (!mids.length) return; best = mids[Math.floor(sim.rnd() * mids.length)]; } if (this.act()) this.do({ type: 'amove', ids: idle.map((u) => u.id), hex: best }); void p;
-  }
   scouting(c) { const { sim, p } = this, G = sim.map.grid, s = c.army.find((u) => u.type === 'scout' && u.ai !== 'atk'); if (!s) return; s.ai = 'scout'; if (s.moving || s.engaged && this.tier < 2) return; if (!this.act()) return; let best = -1, bs = -1e9; for (let k = 0; k < 24; k++) { const h = Math.floor(sim.rnd() * sim.map.n); if (!(sim.map.pass[h] & 1) || !sim.path.open(p.team, 'infantry', h)) continue; const v = (sim.fog.explored[p.team][h] ? 0 : 6) + (sim.fog.vis[p.team][h] ? -6 : 0) - this.board.heat[h] * 2 - G.dist(h, s.hex) * 0.15 + sim.rnd() * 3; if (v > bs) { bs = v; best = h; } } if (best >= 0) this.do({ type: 'move', ids: [s.id], hex: best }); }
   // ---- naval ----
   navy(c) {
-    const { sim, p, board, tier } = this, G = sim.map.grid, ships = c.ships.filter((u) => u.ai !== 'evac'); if (!ships.length) return;
+    const { sim, p, board, tier } = this, G = sim.map.grid, ships = c.ships.filter((u) => u.ai !== 'evac' && u.ai !== 'ploy'); if (!ships.length) return;
     const idle = ships.filter((u) => !u.moving && !u.engaged); if (!idle.length || (ships.length < 2 && sim.time < this.nextWave && tier < 3)) return;
     let best = null, bs = 1e9; for (const e of sim.foes[p.team]) { if (e.dead || !e.vis[p.team] || (e.domain !== 'naval' && e.type !== 'oil_rig' && e.type !== 'harbor')) continue; const s = G.dist(e.hex, idle[0].hex); if (s < bs) { bs = s; best = e.hex; } }
     if (best == null) for (const k of board.known.values()) { if (!sim.players[k.owner].alive || STRUCTURES[k.type].mine) continue; const r = sim.path.find(p.team, 'naval', idle[0].hex, k.hex, { within: 5 }); if (!r.reached) continue; const s = r.cells.length + (k.type === 'oil_rig' || k.type === 'harbor' ? -8 : k.type === 'core' ? -4 : 0) + board.heat[k.hex]; if (s < bs) { bs = s; best = k.hex; } }
@@ -403,8 +397,12 @@ export class AIStrategist {
     if (!D) { const cand = this.free(c.army).filter((u) => (u.domain === 'infantry' || u.type === 'heavy_tank' || u.type === 'light_tank') && u.type !== 'medic').sort((x, y) => G.dist(x.hex, b.hex) - G.dist(y.hex, b.hex)).slice(0, 8); if (cand.length < 5 || this.mode === 'defend') return; const beach = this.pickBeach(b); if (beach < 0) return; if (!this.act(2)) return; cand.forEach((u) => { u.ai = 'drop'; }); this.drop = { ids: cand.map((u) => u.id), beach, at: sim.time, st: 'load', barge: b.id }; const shore = this.loadPoint(b); sim.order(b, { t: 'move', hex: shore.sea }); this.do({ type: 'embark', ids: this.drop.ids, target: b.id }); return; }
     if (D.barge !== b.id) { this.drop = null; return; }
     if (D.st === 'load') { const left = D.ids.map((i) => sim.byId.get(i)).filter((u) => u && !u.dead && !u.inside); if (!left.length || (sim.time - D.at > 45 && b.cargo.length >= 3)) { left.forEach((u) => { u.ai = 'main'; }); D.st = 'sail'; if (this.act()) sim.order(b, { t: 'unload', hex: D.beach }); const esc = c.ships.filter((s) => s.type === 'destroyer'); if (esc.length && this.act()) { const r = sim.path.find(p.team, 'naval', esc[0].hex, D.beach, { within: 3 }); this.do({ type: 'amove', ids: esc.map((s) => s.id), hex: r.end }); } } else if (sim.time - D.at > 60) { left.forEach((u) => { u.ai = 'main'; }); this.drop = null; if (b.cargo.length) this.trans(b); } else for (const u of left) if (!u.order && this.act(0.5)) this.do({ type: 'embark', ids: [u.id], target: b.id }); return; }
-    if (D.st === 'sail') { if (!b.cargo.length) { const g = D.ids.map((i) => sim.byId.get(i)).filter((u) => u && !u.dead && !u.inside); const tgt = this.nextNear(b.hex); g.forEach((u) => { u.dropT = sim.time; }); if (g.length && tgt >= 0 && this.act()) this.do({ type: 'amove', ids: g.map((u) => u.id), hex: tgt }); this.drop = null; const hb = p.structs.find((s) => s.type === 'harbor'); if (hb) sim.order(b, { t: 'move', hex: hb.hex }); } else if (!b.order && this.act()) sim.order(b, { t: 'unload', hex: D.beach }); if (sim.time - D.at > 160) this.drop = null; }
-    void board;
+    if (D.st === 'sail') { if (!b.cargo.length) { const g = D.ids.map((i) => sim.byId.get(i)).filter((u) => u && !u.dead && !u.inside); const tgt = this.nextNear(b.hex); g.forEach((u) => { u.dropT = sim.time; }); if (g.length && tgt >= 0 && this.act()) this.do({ type: 'amove', ids: g.map((u) => u.id), hex: tgt }); D.st = 'ashore'; D.at = sim.time; (sim.ploys ||= {}).landing = (sim.ploys.landing || 0) + 1; return; } else if (!b.order && this.act()) sim.order(b, { t: 'unload', hex: D.beach }); if (sim.time - D.at > 160) this.drop = null; }
+    if (D.st === 'ashore') { // the boat waits off the beach: if it goes badly, whoever is left gets back on board
+      const g = D.ids.map((i) => sim.byId.get(i)).filter((u) => u && !u.dead && u.ai === 'drop'), out = g.filter((u) => !u.inside), age = sim.time - D.at, mid = out[0]?.hex, home = () => { const hb = p.structs.find((s) => s.type === 'harbor'); if (hb) sim.order(b, { t: b.cargo.length ? 'unload' : 'move', hex: b.cargo.length ? this.loadPoint(b).sea : hb.hex }); this.drop = b.cargo.length ? { ...D, st: 'home', at: sim.time } : null; };
+      if (!out.length || age > 45) { home(); return; } const bad = age > 5 && board.enemyPower(mid, 5) > out.reduce((a, u) => a + (u.def.weapons.length ? val(u) : 0), 0) * 1.5; if ((bad || D.flee) && out.some((u) => G.dist(u.hex, b.hex) < 9)) { if (!D.flee) { D.flee = sim.time; this.do({ type: 'embark', ids: out.map((u) => u.id), target: b.id }); } else if (sim.time - D.flee > 11) home(); } return;
+    }
+    if (D.st === 'home') { if (!b.cargo.length || sim.time - D.at > 90) { if (b.cargo.length) this.trans(b); for (const i of D.ids) { const u = sim.byId.get(i); if (u && u.ai === 'drop') u.ai = 'main'; } this.drop = null; } else if (!b.order && !b.moving) this.trans(b); return; }
   }
   trans(b) { this.sim.trans.unload(b, b.hex); }
   loadPoint(b) { const { sim, p } = this, G = sim.map.grid; let best = b.hex, bs = 1e9; for (let h = 0; h < sim.map.n; h++) { if (!sim.map.harborOk(h) || sim.structAt[h] || sim.map.sea[h] !== sim.map.sea[b.hex]) continue; const s = G.dist(h, this.staging) * 1.5 + G.dist(h, b.hex); if (s < bs) { bs = s; best = h; } } void p; return { sea: best }; }

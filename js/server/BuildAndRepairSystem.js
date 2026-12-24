@@ -70,7 +70,7 @@ export class BuildAndRepairSystem {
   // Closest free builder heads over at once; everyone else picks work up in assignIdle().
   callBuilder(p, s) {
     let best = null, bd = 1e9;
-    for (const u of p.units) if (this.canWork(u, s) && !u.dead && !u.inside && (!u.order || u.order.t === 'idle')) { const d = this.sim.map.grid.dist(u.hex, s.hex); if (d < bd) { bd = d; best = u; } }
+    for (const u of p.units) if (this.canWork(u, s) && (u.proxy || 0) === (s.proxy || 0) && !u.dead && !u.inside && (!u.order || u.order.t === 'idle')) { const d = this.sim.map.grid.dist(u.hex, s.hex); if (d < bd) { bd = d; best = u; } }
     if (best) this.assign(best, s, true);
   }
   canWork(u, s) {
@@ -93,7 +93,7 @@ export class BuildAndRepairSystem {
         if (sim.time < (u.holdUntil || 0)) continue;
         let best = null, bs = 1e9;
         for (const s of p.structs) {
-          if (s.dead || s.def.mine && s.done || !this.canWork(u, s) || !this.needsWork(s)) continue;
+          if (s.dead || (s.proxy || 0) !== (u.proxy || 0) || s.def.mine && s.done || !this.canWork(u, s) || !this.needsWork(s)) continue;
           const building = !s.done || s.upgrade, n = load.get(s.id) || 0;
           if (n >= (building ? s.def.max_builders || 3 : 3)) continue;
           const d = G.dist(u.hex, s.hex); if (!building && d > 9) continue;
