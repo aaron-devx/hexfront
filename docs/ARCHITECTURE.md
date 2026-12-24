@@ -16,6 +16,13 @@ The match and the picture are two separate halves. `js/server` plays the match, 
 - `HUDController.js`, `TouchController.js`, `TouchSheets.js` are the flat screen and the fingers.
 - `App.js` is everything about being an app: the Install button, offline use, Android's back button.
 
+## The story
+
+- `js/shared/Campaign.js` lists the missions: map, coins, what each one unlocks, goals, enemy bases and attacks. `js/shared/Medals.js` lists the medals.
+- `js/server/StoryMaps.js` draws the ten boards. `js/server/StoryDirector.js` puts the enemies on them, sends the attacks and checks the goals. A mission is a normal match with this director beside it, so it runs in Node too.
+- `js/client/Story.js` has the title page, the campaign map, the medals and the page after a mission. `js/client/Progress.js` keeps stars and medals in the browser's storage.
+- `js/client/Lessons.js` holds the lessons. Each is a list of steps such as `build`, `train` or `say`. While one is open `Game.frozen` stops the match, and only the lit spot takes a touch.
+
 ## On phones
 
 A phone's graphics work differently, so `view.touch` picks a lighter way:

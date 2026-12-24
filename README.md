@@ -28,6 +28,7 @@
 <p align="center">
   <a href="https://aaron-devx.github.io/hexfront/"><strong>Play it</strong></a> ·
   <a href="#play">Phone</a> ·
+  <a href="#story">Story</a> ·
   <a href="#how-a-match-works">Rules</a> ·
   <a href="#maps">Maps</a> ·
   <a href="#army-and-base">Army and base</a> ·
@@ -60,6 +61,19 @@
 | Build | `B`, pick, click the hex | **Build**, pick, **Place** |
 | Whole army | `M` | **Army** |
 | Menu | `Esc` | Menu button, or Android's back button |
+
+## Story
+
+Chapter 1, **The Way Home**, is ten missions on ten maps of their own. It starts with a Farm and four Gunners and ends with a full war on land, at sea and in the air.
+
+| | |
+|--|--|
+| **Learn by doing** | A lesson stops the battle, dims the screen and points at the one thing to tap. Each new unit and building gets one. Lessons can be switched off |
+| **Three stars** | Win, keep your Core above 60%, and one goal that changes with the mission |
+| **Three difficulties** | Easy, Normal, Hard, chosen for each mission |
+| **40 medals** | Earned in the story and in Creative, kept on the device |
+
+**Creative** is the free match: three against three, five maps, your own rules.
 
 ## How a match works
 
@@ -144,7 +158,7 @@ More in **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
 npm ci && node tools/build.js
 
 # dist/HexFront.apk, signed with your own key
-KEY=my.jks KEY_PASS=password.txt android/build.sh 1.1
+KEY=my.jks KEY_PASS=password.txt android/build.sh 1.2
 ```
 
 Every push to `main` builds the website again and puts it online. The Android build needs no Gradle, and the app asks for no internet permission.
@@ -159,6 +173,9 @@ node tools/build.js && node tools/tests/offline.js web && node tools/tests/offli
 
 # a lost picture and a graphics reset, repaired during the match
 node tools/tests/repair.js
+
+# every story mission played to the end, and every lesson followed by touch
+node tools/tests/story.js all Normal && node tools/tests/lessons.js 1 2 3
 ```
 
 All checks are listed in **[tools/tests/README.md](tools/tests/README.md)**. The Android workflow plays the APK on Android 14 and 16.
