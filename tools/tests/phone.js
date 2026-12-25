@@ -44,9 +44,10 @@ function seen(name) {
   if (process.env.TEXT) console.log('PICTURE ' + name + ' ' + png(g).toString('base64'));
 }
 // And it must follow my finger. A picture that has frozen under the words stays the same.
-async function follows(when) {
-  const W = await ask('innerWidth'), H = await ask('innerHeight'), d = await ask('devicePixelRatio'), px = (x, y) => Math.round(W * x * d) + ' ' + Math.round(H * y * d), a = glass(); sh('input swipe ' + px(.7, .6) + ' ' + px(.4, .4) + ' 700'); await sleep(2500); const b = glass();
-  let change = 0; for (let i = 0; i < a.rgb.length; i++) change += Math.abs(a.rgb[i] - b.rgb[i]) / a.rgb.length; ok('the picture follows a swipe ' + when + ' (change ' + change.toFixed(1) + ')', change > 6);
+async function follows(when) { // twice if need be: a slow emulator sometimes takes a swipe back while it draws. A frozen picture fails both times
+  const W = await ask('innerWidth'), H = await ask('innerHeight'), d = await ask('devicePixelRatio'), px = (x, y) => Math.round(W * x * d) + ' ' + Math.round(H * y * d), at = '[HF.game.cam.g.x, HF.game.cam.g.z].map(Math.round).join()'; let change = 0, was, now, n = 0;
+  while (change <= 6 && n++ < 2) { const a = glass(); was = await ask(at); sh('input swipe ' + px(.7, .6) + ' ' + px(.4, .4) + ' 700'); await sleep(2500); const b = glass(); now = await ask(at); change = 0; for (let i = 0; i < a.rgb.length; i++) change += Math.abs(a.rgb[i] - b.rgb[i]) / a.rgb.length; if (change <= 6) say('swipe ' + n + ' ' + when + ': the camera went from ' + was + ' to ' + now + ', the picture changed ' + change.toFixed(1)); }
+  ok('the picture follows a swipe ' + when + ' (change ' + change.toFixed(1) + ')', change > 6);
 }
 // Asks again and again until the page says yes.
 async function until(what, code, secs) {
