@@ -2,10 +2,11 @@
 // tools/build.js writes data-app="web" or "apk" into the page. In any other copy this file does nothing.
 import { div } from './TouchSheets.js';
 import { once } from './Device.js';
+import { touchy } from './View.js';
 const nav = navigator, ua = nav.userAgent, kind = document.documentElement.dataset.app, shown = (m) => matchMedia(`(display-mode:${m})`).matches;
 const apple = /iPhone|iPad|iPod/.test(ua) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1), inside = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|Twitter|TikTok/i.test(ua); // a link opened inside another app cannot be installed from there
 const own = kind === 'apk' || nav.standalone === true || shown('standalone') || shown('fullscreen'); let offer = null; // offer: the browser's own install prompt (Chrome, Edge, Samsung Internet)
-const phone = matchMedia('(pointer:coarse)').matches;
+const phone = touchy();
 export const app = { own, canInstall: () => kind === 'web' && !own && phone && (!!offer || apple || inside) };
 export const installBtn = '<button type="button" class="plain" id="inst"><span>Install</span></button>';
 export function installSheet() {
